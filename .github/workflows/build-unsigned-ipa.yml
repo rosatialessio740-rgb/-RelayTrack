@@ -1,6 +1,6 @@
 # Crea un IPA NON firmato dell'app nativa Swift + SwiftUI iOS 26 di RelayTrack,
 # da firmare con il proprio signer (Sideloadly, AltStore, Feather, ESign, ...).
-# Avvio: GitHub > Actions > "Build unsigned IPA" > Run workflow (oppure push tag v*).
+# Avvio: GitHub > Actions > "Build unsigned IPA" > Run workflow (oppure push su ios-native/).
 name: Build unsigned IPA
 
 on:
