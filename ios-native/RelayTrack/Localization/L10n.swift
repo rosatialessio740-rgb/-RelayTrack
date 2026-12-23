@@ -107,10 +107,41 @@ struct L10n {
     var courierCodeLabel: String { t("Corriere (opzionale)", "Courier (optional)") }
     var courierCodePlaceholder: String { t("Auto-rilevamento Ship24", "Auto-detect via Ship24") }
     var courierAutoDetect: String { t("Auto-rilevamento", "Auto-detect") }
+    var courierCodeManualPlaceholder: String { t("Oppure inserisci il codice corriere", "Or enter a courier code") }
+    var destinationPostCodeLabel: String { t("CAP di destinazione", "Destination Postal Code") }
+    var destinationPostCodePlaceholder: String { t("Es. 00100", "e.g. 00100") }
+    var destinationCountryLabel: String { t("Paese di destinazione", "Destination Country") }
+    func requiredByCourier(_ courierName: String) -> String {
+        t("Richiesto da \(courierName) per mostrare gli eventi di tracking.",
+          "Required by \(courierName) to retrieve tracking events.")
+    }
+    var missingPostCodeError: String { t("Inserisci il CAP di destinazione richiesto dal corriere.", "Enter the destination postal code required by the courier.") }
+    var missingCountryError: String { t("Seleziona il paese di destinazione richiesto dal corriere.", "Select the destination country required by the courier.") }
     var cancel: String { t("Annulla", "Cancel") }
     var trackNow: String { t("Traccia pacco", "Track package") }
     var trackingInProgress: String { t("Ricerca su Ship24...", "Querying Ship24...") }
     var invalidCodeError: String { t("Inserisci un codice di tracking valido (almeno 4 caratteri).", "Enter a valid tracking number (at least 4 characters).") }
+    var capNeededBadge: String { t("Serve CAP", "CAP needed") }
+    var updateAction: String { t("Aggiorna", "Update") }
+    var updatingAction: String { t("Aggiornamento...", "Updating...") }
+    func missingFieldsBanner(courier: String, needsPostCode: Bool, needsCountry: Bool) -> String {
+        if needsPostCode && needsCountry {
+            return t("\(courier) richiede CAP e paese di destinazione per sbloccare gli eventi di tracking.",
+                     "\(courier) needs the destination postal code and country to unlock tracking events.")
+        }
+        if needsCountry {
+            return t("\(courier) richiede il paese di destinazione per sbloccare gli eventi di tracking.",
+                     "\(courier) needs the destination country to unlock tracking events.")
+        }
+        return t("\(courier) richiede il CAP di destinazione per sbloccare gli eventi di tracking.",
+                 "\(courier) needs the destination postal code to unlock tracking events.")
+    }
+    var translateAction: String { t("Traduci", "Translate") }
+    var originalAction: String { t("Originale", "Original") }
+    var translatingAction: String { t("Traduzione...", "Translating...") }
+    var timelineMode: String { t("Timeline", "Timeline") }
+    var mapMode: String { t("Mappa", "Map") }
+    var courierInfoLabel: String { t("Corriere", "Courier") }
 
     // Shipments Archive
     var allShipmentsTitle: String { t("Tutte le spedizioni", "All Shipments") }

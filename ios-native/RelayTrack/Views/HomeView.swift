@@ -149,7 +149,7 @@ struct HomeView: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .automatic))
-                .frame(height: 196)
+                .frame(height: 214)
             }
         }
     }
@@ -239,14 +239,25 @@ struct HomeView: View {
                         Spacer(minLength: 0)
                     }
 
-                    Text(shipment.trackingNumber)
-                        .font(.system(.caption, design: .monospaced).weight(.semibold))
-                        .foregroundStyle(Theme.accent)
-                        .lineLimit(1)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(.white.opacity(0.88), in: Capsule())
-                        .padding(.top, 26)
+                    HStack(spacing: 8) {
+                        Text(shipment.trackingNumber)
+                            .font(.system(.caption, design: .monospaced).weight(.semibold))
+                            .foregroundStyle(Theme.accent)
+                            .lineLimit(1)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(.white.opacity(0.88), in: Capsule())
+
+                        if shipment.needsRequiredFields {
+                            Text(l10n.capNeededBadge)
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(Theme.accentDeep, in: Capsule())
+                        }
+                    }
+                    .padding(.top, 26)
                 }
                 .padding(20)
                 .frame(maxWidth: .infinity, minHeight: 168, alignment: .topLeading)
@@ -378,6 +389,8 @@ struct ShipmentRowCard: View {
     let language: AppLanguage
     let onTap: () -> Void
 
+    private var l10n: L10n { L10n(lang: language) }
+
     private var listSubtitle: String {
         var parts = ["ID \(shipment.trackingNumber)"]
         if let courier = shipment.courierName, !courier.isEmpty, !shipment.nickname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -399,16 +412,28 @@ struct ShipmentRowCard: View {
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(shipment.displayTitle)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.textPrimary)
-                        .lineLimit(1)
+                    HStack(spacing: 8) {
+                        Text(shipment.displayTitle)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.textPrimary)
+                            .lineLimit(1)
+                        if shipment.needsRequiredFields {
+                            Text(l10n.capNeededBadge)
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(Theme.accent, in: Capsule())
+                        }
+                    }
 
                     Text(listSubtitle)
                         .font(.caption)
                         .foregroundStyle(Theme.textSecondary)
                         .lineLimit(1)
                 }
+
+                Spacer(minLength: 4)
 
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))

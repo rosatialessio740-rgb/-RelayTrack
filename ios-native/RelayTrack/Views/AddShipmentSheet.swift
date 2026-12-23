@@ -16,6 +16,9 @@ struct AddShipmentSheet: View {
     @State private var trackingNumber = ""
     @State private var nickname = ""
     @State private var selectedCourierCode: String?
+    @State private var manualCourierCode = ""
+    @State private var destinationPostCode = ""
+    @State private var destinationCountryCode = "IT"
     @State private var errorMessage: String?
     @State private var isSubmitting = false
 
@@ -26,13 +29,45 @@ struct AddShipmentSheet: View {
             CourierQuickPick(id: "auto", title: l10n.courierAutoDetect, code: nil),
             CourierQuickPick(id: "mondialrelay", title: "Mondial Relay", code: "mondialrelay"),
             CourierQuickPick(id: "it-post", title: "Poste Italiane", code: "it-post"),
+            CourierQuickPick(id: "brt-it", title: "BRT", code: "brt-it"),
+            CourierQuickPick(id: "gls", title: "GLS", code: "gls"),
+            CourierQuickPick(id: "gls-it", title: "GLS Italia", code: "gls-it"),
             CourierQuickPick(id: "dhl", title: "DHL", code: "dhl"),
+            CourierQuickPick(id: "dhl-group", title: "DHL Group", code: "dhl-group"),
             CourierQuickPick(id: "ups", title: "UPS", code: "ups"),
             CourierQuickPick(id: "fedex", title: "FedEx", code: "fedex"),
-            CourierQuickPick(id: "gls", title: "GLS", code: "gls"),
-            CourierQuickPick(id: "brt-it", title: "BRT", code: "brt-it"),
+            CourierQuickPick(id: "dpd", title: "DPD", code: "dpd"),
+            CourierQuickPick(id: "nl-post", title: "PostNL", code: "nl-post"),
             CourierQuickPick(id: "amazon", title: "Amazon", code: "amazon"),
         ]
+    }
+
+    private var effectiveCourierCode: String? {
+        let manual = manualCourierCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !manual.isEmpty { return manual }
+        return selectedCourierCode
+    }
+
+    private var requiredFields: [String] {
+        store.requiredFields(for: effectiveCourierCode)
+    }
+
+    private var needsPostCode: Bool {
+        requiredFields.contains(CourierRequiredFields.destinationPostCode)
+    }
+
+    private var needsCountry: Bool {
+        requiredFields.contains(CourierRequiredFields.destinationCountryCode)
+    }
+
+    private var selectedCourierTitle: String {
+        if let code = effectiveCourierCode {
+            if let pick = courierPicks.first(where: { $0.code == code }) {
+                return pick.title
+            }
+            return store.courierDisplayName(for: code) ?? code
+        }
+        return l10n.courierAutoDetect
     }
 
     var body: some View {
@@ -42,10 +77,7 @@ struct AddShipmentSheet: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
-                        fieldCard(
-                            label: l10n.trackingCodeLabel,
-                            icon: "barcode"
-                        ) {
+                        fieldCard(label: l10n.trackingCodeLabel, icon: "barcode") {
                             TextField(l10n.trackingCodePlaceholder, text: $trackingNumber)
                                 .font(.system(.body, design: .monospaced))
                                 .textInputAutocapitalization(.characters)
@@ -53,10 +85,7 @@ struct AddShipmentSheet: View {
                                 .foregroundStyle(Theme.textPrimary)
                         }
 
-                        fieldCard(
-                            label: l10n.nicknameLabel,
-                            icon: "tag"
-                        ) {
+                        fieldCard(label: l10n.nicknameLabel, icon: "tag") {
                             TextField(l10n.nicknamePlaceholder, text: $nickname)
                                 .foregroundStyle(Theme.textPrimary)
                         }
@@ -75,6 +104,51 @@ struct AddShipmentSheet: View {
                                     }
                                 }
                             }
+
+                            fieldCard(label: l10n.courierCodePlaceholder, icon: "shippingbox") {
+                                TextField(l10n.courierCodeManualPlaceholder, text: $manualCourierCode)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .foregroundStyle(Theme.textPrimary)
+                            }
+                        }
+
+                        if needsPostCode || needsCountry {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text(l10n.requiredByCourier(selectedCourierTitle))
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.accent)
+                                    .fixedSize(horizontal: false, vertical: true)
+
+                                if needsPostCode {
+                                    fieldCard(label: l10n.destinationPostCodeLabel, icon: "mailbox") {
+                                        TextField(l10n.destinationPostCodePlaceholder, text: $destinationPostCode)
+                                            .textInputAutocapitalization(.characters)
+                                            .autocorrectionDisabled()
+                                            .foregroundStyle(Theme.textPrimary)
+                                    }
+                                }
+
+                                if needsCountry {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        Text(l10n.destinationCountryLabel)
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(Theme.textSecondary)
+                                        Picker(l10n.destinationCountryLabel, selection: $destinationCountryCode) {
+                                            ForEach(CourierRequiredFields.commonCountryCodes, id: \.self) { code in
+                                                Text(code).tag(code)
+                                            }
+                                        }
+                                        .pickerStyle(.menu)
+                                        .tint(Theme.accent)
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 10)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .liquidGlassCard(cornerRadius: 18, interactive: true)
+                                    }
+                                }
+                            }
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                         }
 
                         if let errorMessage {
@@ -118,6 +192,7 @@ struct AddShipmentSheet: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 12)
                     .padding(.bottom, 28)
+                    .animation(.spring(response: 0.38, dampingFraction: 0.86), value: requiredFields)
                 }
             }
             .navigationTitle(l10n.addShipment)
@@ -135,6 +210,9 @@ struct AddShipmentSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .task {
+            await store.loadCouriers(backendURL: settings.normalizedBackendURL)
+        }
     }
 
     private func fieldCard<Content: View>(
@@ -158,10 +236,12 @@ struct AddShipmentSheet: View {
     }
 
     private func courierChip(_ pick: CourierQuickPick) -> some View {
-        let selected = selectedCourierCode == pick.code
+        let selected = manualCourierCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && selectedCourierCode == pick.code
         return Button {
-            withAnimation(.snappy(duration: 0.2)) {
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
                 selectedCourierCode = pick.code
+                manualCourierCode = ""
             }
         } label: {
             Text(pick.title)
@@ -183,6 +263,15 @@ struct AddShipmentSheet: View {
             errorMessage = l10n.invalidCodeError
             return
         }
+        if needsPostCode && destinationPostCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            errorMessage = l10n.missingPostCodeError
+            return
+        }
+        if needsCountry && destinationCountryCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            errorMessage = l10n.missingCountryError
+            return
+        }
+
         isSubmitting = true
         errorMessage = nil
         defer { isSubmitting = false }
@@ -191,7 +280,9 @@ struct AddShipmentSheet: View {
             let shipment = try await store.addShipment(
                 trackingNumber: cleaned,
                 nickname: nickname,
-                courierCode: selectedCourierCode,
+                courierCode: effectiveCourierCode,
+                destinationPostCode: needsPostCode ? destinationPostCode : nil,
+                destinationCountryCode: needsCountry ? destinationCountryCode : nil,
                 backendURL: settings.normalizedBackendURL
             )
             onAdded(shipment)

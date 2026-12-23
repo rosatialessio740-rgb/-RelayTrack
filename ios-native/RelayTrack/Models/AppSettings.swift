@@ -16,6 +16,13 @@ enum AppTab: Int, Hashable {
     case profile = 3
 }
 
+enum LiveTrackingViewMode: String, CaseIterable, Identifiable {
+    case timeline
+    case map
+
+    var id: String { rawValue }
+}
+
 @MainActor
 final class AppSettings: ObservableObject {
     static let defaultBackendURL = "https://relaytrack-api.relaytrack.workers.dev"
@@ -28,6 +35,15 @@ final class AppSettings: ObservableObject {
     @AppStorage("relaytrack.userLocation") var userLocation: String = "Italia"
     @AppStorage("relaytrack.notificationsEnabled") var notificationsEnabled: Bool = true
     @AppStorage("hasCompletedOnboarding") var hasCompletedOnboarding: Bool = false
+    @AppStorage("relaytrack.liveTrackingViewMode") var liveTrackingViewModeRaw: String = LiveTrackingViewMode.timeline.rawValue
+
+    var liveTrackingViewMode: LiveTrackingViewMode {
+        get { LiveTrackingViewMode(rawValue: liveTrackingViewModeRaw) ?? .timeline }
+        set {
+            liveTrackingViewModeRaw = newValue.rawValue
+            objectWillChange.send()
+        }
+    }
 
     init() {
         migrateLegacyBackendURLIfNeeded()

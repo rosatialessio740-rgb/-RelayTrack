@@ -18,6 +18,9 @@ struct RootView: View {
             }
         }
         .animation(.spring(response: 0.45, dampingFraction: 0.88), value: settings.hasCompletedOnboarding)
+        .task {
+            await store.loadCouriers(backendURL: settings.normalizedBackendURL)
+        }
     }
 
     private var mainTabs: some View {

@@ -63,7 +63,7 @@ struct APIClient {
         }
     }
 
-    func fetchCouriers() async throws -> [CourierItem] {
+    func fetchCouriers() async throws -> [CourierInfo] {
         let url = try makeURL("/api/couriers")
         var req = URLRequest(url: url)
         req.httpMethod = "GET"
@@ -79,6 +79,15 @@ struct APIClient {
     }
 
     func track(trackingNumber: String, courierCode: String?) async throws -> NormalizedTrackingResponse {
+        try await trackShipment(trackingNumber: trackingNumber, courierCode: courierCode)
+    }
+
+    func trackShipment(
+        trackingNumber: String,
+        courierCode: String? = nil,
+        destinationPostCode: String? = nil,
+        destinationCountryCode: String? = nil
+    ) async throws -> NormalizedTrackingResponse {
         let url = try makeURL("/api/track")
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
@@ -86,6 +95,14 @@ struct APIClient {
         var body: [String: String] = ["trackingNumber": trackingNumber]
         if let courierCode, !courierCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             body["courierCode"] = courierCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if let destinationPostCode {
+            let cleaned = destinationPostCode.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !cleaned.isEmpty { body["destinationPostCode"] = cleaned }
+        }
+        if let destinationCountryCode {
+            let cleaned = destinationCountryCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            if !cleaned.isEmpty { body["destinationCountryCode"] = cleaned }
         }
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
 
@@ -95,6 +112,60 @@ struct APIClient {
         }
         do {
             return try JSONDecoder().decode(NormalizedTrackingResponse.self, from: data)
+        } catch {
+            throw APIError.decoding(error.localizedDescription)
+        }
+    }
+
+    func updateTrackerDetails(
+        trackerId: String,
+        destinationPostCode: String?,
+        destinationCountryCode: String?
+    ) async throws -> NormalizedTrackingResponse {
+        let encoded = trackerId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? trackerId
+        let url = try makeURL("/api/track/\(encoded)")
+        var req = URLRequest(url: url)
+        req.httpMethod = "PATCH"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        var body: [String: String] = [:]
+        if let destinationPostCode {
+            let cleaned = destinationPostCode.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !cleaned.isEmpty { body["destinationPostCode"] = cleaned }
+        }
+        if let destinationCountryCode {
+            let cleaned = destinationCountryCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            if !cleaned.isEmpty { body["destinationCountryCode"] = cleaned }
+        }
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, http) = try await perform(req)
+        guard (200...299).contains(http.statusCode) else {
+            throw parseServerError(status: http.statusCode, data: data)
+        }
+        do {
+            return try JSONDecoder().decode(NormalizedTrackingResponse.self, from: data)
+        } catch {
+            throw APIError.decoding(error.localizedDescription)
+        }
+    }
+
+    func translateTexts(_ texts: [String], targetLang: String) async throws -> [String] {
+        let url = try makeURL("/api/translate")
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let payload: [String: Any] = [
+            "texts": texts,
+            "targetLang": targetLang,
+        ]
+        req.httpBody = try JSONSerialization.data(withJSONObject: payload)
+
+        let (data, http) = try await perform(req)
+        guard (200...299).contains(http.statusCode) else {
+            throw parseServerError(status: http.statusCode, data: data)
+        }
+        do {
+            return try JSONDecoder().decode(TranslateResponse.self, from: data).translations
         } catch {
             throw APIError.decoding(error.localizedDescription)
         }
