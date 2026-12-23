@@ -18,7 +18,9 @@ enum AppTab: Int, Hashable {
 
 @MainActor
 final class AppSettings: ObservableObject {
-    static let defaultBackendURL = "http://192.168.0.214:8787"
+    static let defaultBackendURL = "https://relaytrack-api.relaytrack.workers.dev"
+    static let legacyLANBackendURL = "http://192.168.0.214:8787"
+    private static let backendURLKey = "relaytrack.backendURL"
 
     @AppStorage("relaytrack.language") var languageRaw: String = AppLanguage.it.rawValue
     @AppStorage("relaytrack.backendURL") var backendURL: String = AppSettings.defaultBackendURL
@@ -26,6 +28,21 @@ final class AppSettings: ObservableObject {
     @AppStorage("relaytrack.userLocation") var userLocation: String = "Italia"
     @AppStorage("relaytrack.notificationsEnabled") var notificationsEnabled: Bool = true
     @AppStorage("hasCompletedOnboarding") var hasCompletedOnboarding: Bool = false
+
+    init() {
+        migrateLegacyBackendURLIfNeeded()
+    }
+
+    /// If a previous install stored the LAN PC URL (or an empty value), switch to the cloud Workers backend.
+    private func migrateLegacyBackendURLIfNeeded() {
+        let stored = (UserDefaults.standard.string(forKey: Self.backendURLKey) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalized = stored.hasSuffix("/") ? String(stored.dropLast()) : stored
+        if normalized.isEmpty || normalized == Self.legacyLANBackendURL {
+            UserDefaults.standard.set(Self.defaultBackendURL, forKey: Self.backendURLKey)
+            backendURL = Self.defaultBackendURL
+        }
+    }
 
     var language: AppLanguage {
         get { AppLanguage(rawValue: languageRaw) ?? .it }
@@ -53,6 +70,13 @@ final class AppSettings: ObservableObject {
     var normalizedBackendURL: String {
         let trimmed = backendURL.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty { return Self.defaultBackendURL }
-        return trimmed.hasSuffix("/") ? String(trimmed.dropLast()) : trimmed
+        let withoutSlash = trimmed.hasSuffix("/") ? String(trimmed.dropLast()) : trimmed
+        if withoutSlash == Self.legacyLANBackendURL { return Self.defaultBackendURL }
+        return withoutSlash
+    }
+
+    func resetBackendURLToDefault() {
+        backendURL = Self.defaultBackendURL
+        UserDefaults.standard.set(Self.defaultBackendURL, forKey: Self.backendURLKey)
     }
 }

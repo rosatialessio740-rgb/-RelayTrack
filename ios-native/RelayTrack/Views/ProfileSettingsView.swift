@@ -119,7 +119,7 @@ struct ProfileSettingsView: View {
                     }
 
                     Button(l10n.resetDefaultURL) {
-                        settings.backendURL = AppSettings.defaultBackendURL
+                        settings.resetBackendURLToDefault()
                         healthResult = nil
                         healthError = nil
                     }

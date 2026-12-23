@@ -149,7 +149,7 @@ struct HomeView: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .automatic))
-                .frame(height: 222)
+                .frame(height: 196)
             }
         }
     }
@@ -168,11 +168,13 @@ struct HomeView: View {
                     .offset(x: 10, y: 12)
 
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack {
+                    HStack(alignment: .top, spacing: 12) {
                         Text(l10n.emptyHomeTitle)
                             .font(.title3.weight(.bold))
                             .foregroundStyle(.white)
-                        Spacer()
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         Image(systemName: "plus")
                             .font(.headline.weight(.bold))
                             .foregroundStyle(Theme.accent)
@@ -184,6 +186,7 @@ struct HomeView: View {
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.9))
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     HStack(spacing: 6) {
                         Image(systemName: "plus.circle.fill")
@@ -217,63 +220,44 @@ struct HomeView: View {
                     .foregroundStyle(.white.opacity(0.16))
                     .offset(x: 14, y: 16)
 
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(shipment.displayTitle)
-                                .font(.title3.weight(.bold))
+                                .font(.system(size: 25, weight: .bold))
                                 .foregroundStyle(.white)
-                                .lineLimit(1)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
 
-                            if let courier = shipment.courierName, !courier.isEmpty {
-                                Text(courier)
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.white.opacity(0.86))
-                            }
-                        }
-
-                        Spacer()
-
-                        Image(systemName: "chevron.right")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(Theme.accent)
-                            .frame(width: 34, height: 34)
-                            .background(.white, in: Circle())
-                    }
-
-                    // Monospaced tracking ID white pill matching reference image
-                    Text("ID:\(shipment.trackingNumber)")
-                        .font(.system(.caption, design: .monospaced).weight(.semibold))
-                        .foregroundStyle(Theme.accentDeep)
-                        .lineLimit(1)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(.white, in: Capsule())
-
-                    // 4-step visual progress bar
-                    VStack(spacing: 6) {
-                        HStack(spacing: 6) {
-                            ForEach(1...4, id: \.self) { step in
-                                Capsule()
-                                    .fill(step <= shipment.statusCategory.progressStep ? Color.white : Color.white.opacity(0.3))
-                                    .frame(height: 5)
-                            }
-                        }
-                        HStack {
                             Text(l10n.statusLabel(shipment.statusCategory))
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.white)
-                            Spacer()
-                            if let loc = shipment.latestLocation, !loc.isEmpty {
-                                Text(loc)
-                                    .font(.caption2)
-                                    .foregroundStyle(.white.opacity(0.88))
-                                    .lineLimit(1)
-                            }
+                                .font(.system(size: 20, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.92))
+                                .lineLimit(1)
                         }
+                        .padding(.trailing, 40)
+
+                        Spacer(minLength: 0)
                     }
+
+                    Text(shipment.trackingNumber)
+                        .font(.system(.caption, design: .monospaced).weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .lineLimit(1)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(.white.opacity(0.88), in: Capsule())
+                        .padding(.top, 26)
                 }
                 .padding(20)
+                .frame(maxWidth: .infinity, minHeight: 168, alignment: .topLeading)
+                .overlay(alignment: .topTrailing) {
+                    Image(systemName: "chevron.right")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 34, height: 34)
+                        .background(.white, in: Circle())
+                        .padding(18)
+                }
             }
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         }
@@ -394,7 +378,13 @@ struct ShipmentRowCard: View {
     let language: AppLanguage
     let onTap: () -> Void
 
-    private var l10n: L10n { L10n(lang: language) }
+    private var listSubtitle: String {
+        var parts = ["ID \(shipment.trackingNumber)"]
+        if let courier = shipment.courierName, !courier.isEmpty, !shipment.nickname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            parts.append(courier)
+        }
+        return parts.joined(separator: " · ")
+    }
 
     var body: some View {
         Button(action: onTap) {
@@ -409,33 +399,15 @@ struct ShipmentRowCard: View {
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
-                        Text(shipment.displayTitle)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Theme.textPrimary)
-                            .lineLimit(1)
-
-                        Spacer(minLength: 4)
-
-                        Text(l10n.statusShort(shipment.statusCategory))
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(Theme.color(for: shipment.statusCategory))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Theme.color(for: shipment.statusCategory).opacity(0.14), in: Capsule())
-                    }
-
-                    Text("ID:\(shipment.trackingNumber)")
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundStyle(Theme.textSecondary)
+                    Text(shipment.displayTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.textPrimary)
                         .lineLimit(1)
 
-                    if let loc = shipment.latestLocation, !loc.isEmpty {
-                        Text(loc)
-                            .font(.caption2)
-                            .foregroundStyle(Theme.textTertiary)
-                            .lineLimit(1)
-                    }
+                    Text(listSubtitle)
+                        .font(.caption)
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1)
                 }
 
                 Image(systemName: "chevron.right")

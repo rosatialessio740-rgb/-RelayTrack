@@ -104,10 +104,11 @@ struct L10n {
     var trackingCodePlaceholder: String { t("Es. 1Z999AA10123456784", "e.g. 1Z999AA10123456784") }
     var nicknameLabel: String { t("Nome pacco (opzionale)", "Package Name (optional)") }
     var nicknamePlaceholder: String { t("Es. AirPods Pro, Ordine Amazon", "e.g. MacBook Pro, Amazon Order") }
-    var courierCodeLabel: String { t("Codice corriere (opzionale)", "Courier Code (optional)") }
+    var courierCodeLabel: String { t("Corriere (opzionale)", "Courier (optional)") }
     var courierCodePlaceholder: String { t("Auto-rilevamento Ship24", "Auto-detect via Ship24") }
+    var courierAutoDetect: String { t("Auto-rilevamento", "Auto-detect") }
     var cancel: String { t("Annulla", "Cancel") }
-    var trackNow: String { t("Traccia pacco", "Track Parcel") }
+    var trackNow: String { t("Traccia pacco", "Track package") }
     var trackingInProgress: String { t("Ricerca su Ship24...", "Querying Ship24...") }
     var invalidCodeError: String { t("Inserisci un codice di tracking valido (almeno 4 caratteri).", "Enter a valid tracking number (at least 4 characters).") }
 
@@ -134,8 +135,8 @@ struct L10n {
     var backendSection: String { t("Connessione Backend", "Backend Connection") }
     var backendURLLabel: String { t("URL backend", "Backend URL") }
     var backendHint: String {
-        t("Avvia start-relaytrack.ps1 sul PC connesso allo stesso Wi-Fi.",
-          "Run start-relaytrack.ps1 on your PC connected to the same Wi-Fi.")
+        t("Backend cloud RelayTrack su Cloudflare Workers: funziona ovunque in 4G/5G senza PC.",
+          "RelayTrack cloud backend on Cloudflare Workers: works anywhere on 4G/5G without a PC.")
     }
     var testConnection: String { t("Test Connessione", "Test Connection") }
     var testingConnection: String { t("Verifica in corso...", "Testing...") }
