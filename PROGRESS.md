@@ -49,3 +49,4 @@ Richiesta dell'utente: togliere il login Supabase, lasciare l'app senza login e 
 | Workflow IPA non firmata | Creato, **non ancora eseguito su GitHub** |
 | Avviso URL backend per IPA in Impostazioni | Completato |
 | Verifica su Windows 11 | vedi TESTING.md |
+| 10 | App nativa Swift + SwiftUI iOS 26 (`ios-native/`) | Creata con Liquid Glass nativo (`.glassEffect`, `GlassEffectContainer`, `TabView`), Apple MapKit dark mode, tendina aggiornamenti richiudibile + toggle `IT | EN`, XcodeGen e workflow CI aggiornato |

@@ -2,6 +2,16 @@
 
 Tutti gli orari sono in ora di Roma (CET).
 
+## [2.0.0] — 23/12/2026 (23:15 CET, ora di Roma)
+
+### Aggiunto (App Nativa Swift + SwiftUI iOS 26)
+- Nuovo progetto 100% nativo Swift + SwiftUI in `ios-native/` generato tramite XcodeGen (`ios-native/project.yml`), senza toccare `mobile/` né `backend/`.
+- **Vero Liquid Glass Apple iOS 26**: `TabView` nativo con barra fluttuante in vetro liquido, `.glassEffect(.regular.interactive(), in: ...)`, `GlassEffectContainer`, `.buttonStyle(.glass)` / `.buttonStyle(.glassProminent)` protetti da `#available(iOS 26.0, *)` con supporto `accessibilityReduceTransparency` e fallback `.ultraThinMaterial` su iOS 18–25.
+- **Apple MapKit nativo** in dark mode (`.mapStyle(.standard(elevation: .realistic, emphasis: .muted))`) con percorso `MapPolyline` e pin `Annotation` mostrati esclusivamente quando il backend restituisce coordinate geocodificate reali dagli eventi Ship24.
+- **Tendina aggiornamenti richiudibile** stile Apple Maps in Liquid Glass con gesture di trascinamento, molla nativa e pulsante `IT | EN` integrato accanto all'intestazione degli aggiornamenti.
+- **Localizzazione completa IT / EN** istantanea in tutta l'app, persistenza locale su file JSON/UserDefaults senza login obbligatorio, icona app 1024×1024 dark/arancione e schermata Impostazioni con test live `GET /health`.
+- Aggiornato `.github/workflows/build-unsigned-ipa.yml` per compilare `ios-native/RelayTrack.xcodeproj` con XcodeGen su `macos-latest` e generare `RelayTrack-unsigned.ipa`.
+
 ## [1.2.0] — 23/12/2026 (sera, ora di Roma)
 
 ### Aggiunto

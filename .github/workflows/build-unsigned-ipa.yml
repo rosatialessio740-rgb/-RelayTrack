@@ -1,13 +1,14 @@
-# Crea un IPA NON firmato di RelayTrack, da firmare con il proprio signer
-# (Sideloadly, AltStore, Feather, ESign, ...).
-# Avvio: GitHub > Actions > "Build unsigned IPA" > Run workflow.
+# Crea un IPA NON firmato dell'app nativa Swift + SwiftUI iOS 26 di RelayTrack,
+# da firmare con il proprio signer (Sideloadly, AltStore, Feather, ESign, ...).
+# Avvio: GitHub > Actions > "Build unsigned IPA" > Run workflow (oppure push tag v*).
 name: Build unsigned IPA
 
 on:
   workflow_dispatch:
   push:
-    tags:
-      - 'v*'
+    paths:
+      - 'ios-native/**'
+      - '.github/workflows/build-unsigned-ipa.yml'
 
 permissions:
   contents: read
@@ -15,58 +16,48 @@ permissions:
 jobs:
   build:
     runs-on: macos-latest
-    timeout-minutes: 60
-    defaults:
-      run:
-        working-directory: mobile
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: mobile/package-lock.json
+      - name: Print Xcode & iOS SDK versions
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
 
-      - name: Install dependencies
-        run: npm ci || npm install
+      - name: Install XcodeGen
+        run: brew install xcodegen
 
-      - name: Generate native iOS project (expo prebuild)
-        env:
-          CI: '1'
-        run: npx expo prebuild --platform ios --clean --non-interactive
-
-      - name: Install CocoaPods
-        working-directory: mobile/ios
-        run: pod install
+      - name: Generate RelayTrack.xcodeproj
+        working-directory: ios-native
+        run: xcodegen generate
 
       - name: Build Release for device (no code signing)
-        working-directory: mobile/ios
         run: |
+          set -o pipefail
           xcodebuild \
-            -workspace RelayTrack.xcworkspace \
+            -project ios-native/RelayTrack.xcodeproj \
             -scheme RelayTrack \
             -configuration Release \
             -sdk iphoneos \
-            -arch arm64 \
-            -derivedDataPath build \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ios-native/build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_ENTITLEMENTS="" \
-            | tee xcodebuild.log
+            build | tee ios-native/xcodebuild.log
 
       - name: Package unsigned IPA
-        working-directory: mobile/ios
+        working-directory: ios-native
         run: |
-          APP_PATH="$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)"
-          if [ -z "$APP_PATH" ]; then
-            echo "RelayTrack.app non trovata" >&2
+          APP_PATH="build/Build/Products/Release-iphoneos/RelayTrack.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "RelayTrack.app non trovata in $APP_PATH" >&2
             exit 1
           fi
-          rm -rf Payload
+          rm -rf Payload RelayTrack-unsigned.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/RelayTrack.app
           zip -qry RelayTrack-unsigned.ipa Payload
@@ -76,6 +67,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: RelayTrack-unsigned-ipa
-          path: mobile/ios/RelayTrack-unsigned.ipa
+          path: ios-native/RelayTrack-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
