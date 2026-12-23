@@ -1,0 +1,67 @@
+{
+  "expo": {
+    "name": "RelayTrack",
+    "slug": "relaytrack",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "relaytrack",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0E0E10",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.relaytrack.app",
+      "buildNumber": "1",
+      "userInterfaceStyle": "dark",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        },
+        "NSLocalNetworkUsageDescription": "RelayTrack si collega al backend sul tuo PC nella rete locale.",
+        "NSCameraUsageDescription": "RelayTrack usa la fotocamera per leggere il codice a barre o il QR code della spedizione.",
+        "UIBackgroundModes": [
+          "remote-notification"
+        ]
+      }
+    },
+    "android": {
+      "package": "com.relaytrack.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0E0E10",
+        "foregroundImage": "./assets/images/splash-icon.png"
+      }
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0E0E10",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 140
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Consenti a RelayTrack di usare la fotocamera per scansionare il codice della spedizione."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#FF6B2C"
+        }
+      ],
+      "expo-localization"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

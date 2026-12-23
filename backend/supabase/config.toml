@@ -1,0 +1,23 @@
+# Configurazione Supabase CLI per RelayTrack.
+# project_id è solo un identificatore locale: sostituiscilo con il riferimento del tuo progetto se usi `supabase link`.
+project_id = "relaytrack"
+
+[api]
+enabled = true
+
+[db]
+major_version = 17
+
+# Le funzioni verificano autonomamente il JWT dell'utente (auth.getUser),
+# così il webhook Ship24 (che non ha un JWT Supabase) può essere gestito con il proprio segreto.
+[functions.track-shipment]
+verify_jwt = false
+
+[functions.sync-shipments]
+verify_jwt = false
+
+[functions.couriers]
+verify_jwt = false
+
+[functions.ship24-webhook]
+verify_jwt = false

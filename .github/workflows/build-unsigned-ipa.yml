@@ -1,0 +1,81 @@
+# Crea un IPA NON firmato di RelayTrack, da firmare con il proprio signer
+# (Sideloadly, AltStore, Feather, ESign, ...).
+# Avvio: GitHub > Actions > "Build unsigned IPA" > Run workflow.
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: Generate native iOS project (expo prebuild)
+        env:
+          CI: '1'
+        run: npx expo prebuild --platform ios --clean --non-interactive
+
+      - name: Install CocoaPods
+        working-directory: mobile/ios
+        run: pod install
+
+      - name: Build Release for device (no code signing)
+        working-directory: mobile/ios
+        run: |
+          xcodebuild \
+            -workspace RelayTrack.xcworkspace \
+            -scheme RelayTrack \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_ENTITLEMENTS="" \
+            | tee xcodebuild.log
+
+      - name: Package unsigned IPA
+        working-directory: mobile/ios
+        run: |
+          APP_PATH="$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)"
+          if [ -z "$APP_PATH" ]; then
+            echo "RelayTrack.app non trovata" >&2
+            exit 1
+          fi
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/RelayTrack.app
+          zip -qry RelayTrack-unsigned.ipa Payload
+          ls -lh RelayTrack-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RelayTrack-unsigned-ipa
+          path: mobile/ios/RelayTrack-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,43 @@
+# Segreti e file d'ambiente: MAI nel repository
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Dipendenze
+node_modules/
+**/node_modules/
+
+# Expo
+.expo/
+**/.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native / credenziali di firma
+ios/
+android/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+
+# Supabase locale
+backend/supabase/.temp/
+backend/supabase/.branches/
+.supabase/
+
+# Log e sistema
+*.log
+npm-debug.*
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+
+# Backend locale
+backend/server/.geocode-cache.json
