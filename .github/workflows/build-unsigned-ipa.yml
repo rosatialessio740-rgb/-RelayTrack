@@ -17,6 +17,7 @@ jobs:
   build:
     # macos-latest currently maps to macos-26, which queued without a runner on runs #5/#6.
     # macos-15 is a separate pool and still ships Xcode 26.x (selected explicitly below).
+    # Run #8 queued on macos-15 for 15 minutes with no runner and was cancelled; relaunch.
     runs-on: macos-15
     timeout-minutes: 30
     steps:
