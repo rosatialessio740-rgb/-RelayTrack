@@ -67,12 +67,12 @@ struct TrackingEvent: Codable, Identifiable, Hashable {
         from container: KeyedDecodingContainer<CodingKeys>,
         forKey key: CodingKeys
     ) -> String? {
-        if let value = try? container.decodeIfPresent(String.self, forKey: key) {
-            let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return trimmed.isEmpty ? nil : trimmed
+        if let value = (try? container.decodeIfPresent(String.self, forKey: key)) ?? nil {
+            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { return trimmed }
         }
-        if let values = try? container.decodeIfPresent([String].self, forKey: key) {
-            return values?.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if let values = (try? container.decodeIfPresent([String].self, forKey: key)) ?? nil {
+            return values.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         }
         return nil
     }
@@ -145,12 +145,12 @@ struct NormalizedTrackingResponse: Codable {
         from container: KeyedDecodingContainer<CodingKeys>,
         forKey key: CodingKeys
     ) -> String? {
-        if let value = try? container.decodeIfPresent(String.self, forKey: key) {
-            let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return trimmed.isEmpty ? nil : trimmed
+        if let value = (try? container.decodeIfPresent(String.self, forKey: key)) ?? nil {
+            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { return trimmed }
         }
-        if let values = try? container.decodeIfPresent([String].self, forKey: key) {
-            return values?.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if let values = (try? container.decodeIfPresent([String].self, forKey: key)) ?? nil {
+            return values.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         }
         return nil
     }
