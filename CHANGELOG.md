@@ -20,6 +20,7 @@ Tutti gli orari sono in ora di Roma (CET).
 - Esempio codice tracking accorciato a `MR123456`. Errori di refresh visibili in Home, tastiera richiudibile, parsing date più tollerante.
 - Add Shipment mostra e cerca tutti i corrieri live di `GET /api/couriers` (circa 1.641), non solo le chip rapide. Rimosso il campo manuale del codice corriere. Pulsante Traccia pacco distanziato dalla home indicator.
 - Auto-rilevamento: polling automatico dopo la creazione del tracker finché Ship24 restituisce corriere ed eventi; il banner CAP/Paese compare appena il corriere rilevato lo richiede.
+- CI: XcodeGen 2.49.1 installato dal binario universale ufficiale, senza `brew install` su `macos-26-intel`.
 
 ## [2.0.0] — 23/12/2026 (23:15 CET, ora di Roma)
 

@@ -40,7 +40,24 @@ jobs:
           xcodebuild -showsdks
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          # macos-26-intel has no Homebrew bottle for XcodeGen after Intel support ended,
+          # so brew install compiles from source for 20+ minutes. Use the official universal binary.
+          if command -v xcodegen >/dev/null 2>&1; then
+            echo "xcodegen already installed: $(xcodegen --version)"
+            exit 0
+          fi
+          XCODEGEN_VERSION="2.49.1"
+          XCODEGEN_SHA256="85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b"
+          curl -fsSL -o /tmp/xcodegen.zip "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          echo "${XCODEGEN_SHA256}  /tmp/xcodegen.zip" | shasum -a 256 -c -
+          rm -rf /tmp/xcodegen-dist
+          mkdir -p /tmp/xcodegen-dist
+          unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen-dist
+          chmod +x /tmp/xcodegen-dist/xcodegen/bin/xcodegen /tmp/xcodegen-dist/xcodegen/install.sh
+          sudo /tmp/xcodegen-dist/xcodegen/install.sh /usr/local
+          command -v xcodegen
+          xcodegen --version
 
       - name: Generate RelayTrack.xcodeproj
         working-directory: ios-native
