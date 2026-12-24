@@ -2,6 +2,36 @@
 
 Tutti gli orari sono in ora di Roma (CET).
 
+## [2.0.1] — 24/12/2026 (ora di Roma)
+
+### Aggiunto
+- Eliminazione di una singola spedizione dalla Home, dall'elenco Spedizioni e da Live Tracking, con conferma IT/EN. Resta disponibile anche lo svuotamento completo da Profilo.
+- Notifiche iOS locali reali (`UNUserNotificationCenter`) e centro notifiche in-app persistente: badge non letti, tap per aprire Live Tracking, segna tutte come lette, svuota. Nessun APNs / account Apple Developer a pagamento.
+- Refresh in foreground e `BGAppRefreshTask` per rilevare nuovi stati, eventi, consegne o CAP mancante e registrare solo aggiornamenti reali.
+
+### Aggiunto
+- Selettore **Tutti i corrieri** con ricerca locale sull'elenco live `GET /api/couriers`.
+- Animazioni spring native per filtri, lista spedizioni, Timeline/Mappa, traduzione e comparsa dei campi CAP/Paese.
+
+### Corretto
+- Ripristinato l'aspetto Liquid Glass di Run #7 (vetro interattivo, proporzioni e padding originali) dopo il feedback visivo su iPhone 14.
+- Tap al primo tocco mantenuto con correzioni non visive: `.contentShape`, overlay decorativi senza hit testing, e `DragGesture` della tendina limitato alla maniglia.
+- Auto-rilevamento: `auto` non viene più inviato a Ship24; il corriere rilevato viene letto da eventi/tracker anche se `courierCode` è una stringa; nome e CAP richiesto si aggiornano dopo il rilevamento.
+- Esempio codice tracking accorciato a `MR123456`. Errori di refresh visibili in Home, tastiera richiudibile, parsing date più tollerante.
+- Add Shipment mostra e cerca tutti i corrieri live di `GET /api/couriers` (circa 1.641), non solo le chip rapide. Rimosso il campo manuale del codice corriere. Pulsante Traccia pacco distanziato dalla home indicator.
+- Auto-rilevamento: polling automatico dopo la creazione del tracker finché Ship24 restituisce corriere ed eventi; il banner CAP/Paese compare appena il corriere rilevato lo richiede.
+- CI: XcodeGen 2.49.1 installato dal binario universale ufficiale, senza `brew install` su `macos-26-intel`.
+
+## [2.0.0] — 23/12/2026 (23:15 CET, ora di Roma)
+
+### Aggiunto (App Nativa Swift + SwiftUI iOS 26)
+- Nuovo progetto 100% nativo Swift + SwiftUI in `ios-native/` generato tramite XcodeGen (`ios-native/project.yml`), senza toccare `mobile/` né `backend/`.
+- **Vero Liquid Glass Apple iOS 26**: `TabView` nativo con barra fluttuante in vetro liquido, `.glassEffect(.regular.interactive(), in: ...)`, `GlassEffectContainer`, `.buttonStyle(.glass)` / `.buttonStyle(.glassProminent)` protetti da `#available(iOS 26.0, *)` con supporto `accessibilityReduceTransparency` e fallback `.ultraThinMaterial` su iOS 18–25.
+- **Apple MapKit nativo** in dark mode (`.mapStyle(.standard(elevation: .realistic, emphasis: .muted))`) con percorso `MapPolyline` e pin `Annotation` mostrati esclusivamente quando il backend restituisce coordinate geocodificate reali dagli eventi Ship24.
+- **Tendina aggiornamenti richiudibile** stile Apple Maps in Liquid Glass con gesture di trascinamento, molla nativa e pulsante `IT | EN` integrato accanto all'intestazione degli aggiornamenti.
+- **Localizzazione completa IT / EN** istantanea in tutta l'app, persistenza locale su file JSON/UserDefaults senza login obbligatorio, icona app 1024×1024 dark/arancione e schermata Impostazioni con test live `GET /health`.
+- Aggiornato `.github/workflows/build-unsigned-ipa.yml` per compilare `ios-native/RelayTrack.xcodeproj` con XcodeGen su `macos-latest` e generare `RelayTrack-unsigned.ipa`.
+
 ## [1.2.0] — 23/12/2026 (sera, ora di Roma)
 
 ### Aggiunto
