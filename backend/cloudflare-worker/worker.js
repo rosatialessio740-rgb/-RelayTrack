@@ -239,14 +239,27 @@ function firstCourierCode(value) {
   return code;
 }
 
+function courierCodeFromTrackingNumbers(tracking) {
+  const numbers = tracking?.shipment?.trackingNumbers ?? tracking?.tracker?.trackingNumbers;
+  if (!Array.isArray(numbers)) return firstCourierCode(numbers);
+  for (const item of numbers) {
+    const fromItem = firstCourierCode(item?.courierCode) ?? firstCourierCode(item);
+    if (fromItem) return fromItem;
+  }
+  return null;
+}
+
 function detectCourierCode(tracking, events) {
   for (const event of events ?? []) {
     const fromEvent = firstCourierCode(event?.courierCode);
     if (fromEvent) return fromEvent;
   }
   return firstCourierCode(tracking?.tracker?.courierCode)
+    ?? firstCourierCode(tracking?.tracker?.courierCodes)
     ?? firstCourierCode(tracking?.shipment?.courierCode)
+    ?? firstCourierCode(tracking?.shipment?.courierCodes)
     ?? firstCourierCode(tracking?.statistics?.courierCode)
+    ?? courierCodeFromTrackingNumbers(tracking)
     ?? null;
 }
 
@@ -319,7 +332,7 @@ async function normalizeTracking(env, tracking, { geocodeLimit = 10 } = {}) {
       status_description: e.status ?? null,
       location: e.location ?? null,
       occurred_at: toIso(e.occurrenceDatetime),
-      courier_code: e.courierCode ?? null,
+      courier_code: firstCourierCode(e.courierCode),
       latitude: coords?.latitude ?? null,
       longitude: coords?.longitude ?? null,
     });

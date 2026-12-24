@@ -107,9 +107,11 @@ struct L10n {
     var courierCodeLabel: String { t("Corriere (opzionale)", "Courier (optional)") }
     var courierCodePlaceholder: String { t("Auto-rilevamento Ship24", "Auto-detect via Ship24") }
     var courierAutoDetect: String { t("Auto-rilevamento", "Auto-detect") }
-    var courierCodeManualPlaceholder: String { t("Oppure inserisci il codice corriere", "Or enter a courier code") }
     var allCouriersAction: String { t("Tutti i corrieri", "All couriers") }
     var allCouriersTitle: String { t("Tutti i corrieri", "All couriers") }
+    func couriersCount(_ count: Int) -> String {
+        t("\(count) corrieri", "\(count) couriers")
+    }
     var searchCouriersPlaceholder: String { t("Cerca nome o codice", "Search name or code") }
     var couriersLoading: String { t("Caricamento corrieri...", "Loading couriers...") }
     var couriersLoadError: String { t("Impossibile caricare l'elenco corrieri. Riprova.", "Could not load the courier list. Try again.") }

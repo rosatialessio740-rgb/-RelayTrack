@@ -28,6 +28,7 @@ vm.createContext(context);
 vm.runInContext(
   [
     extractFunction('firstCourierCode'),
+    extractFunction('courierCodeFromTrackingNumbers'),
     extractFunction('detectCourierCode'),
     extractFunction('requestedCourierCode'),
   ].join('\n'),
@@ -59,6 +60,14 @@ assert.equal(
   'brt-it',
 );
 assert.equal(detectCourierCode({ tracker: {} }, []), null);
+assert.equal(
+  detectCourierCode({ shipment: { trackingNumbers: [{ tn: 'MR123456', courierCode: 'mondialrelay' }] } }, []),
+  'mondialrelay',
+);
+assert.equal(
+  detectCourierCode({ tracker: { courierCodes: ['IT-Post'] } }, []),
+  'IT-Post',
+);
 
 assert.equal(requestedCourierCode({}), null);
 assert.equal(requestedCourierCode({ courierCode: 'auto' }), null);

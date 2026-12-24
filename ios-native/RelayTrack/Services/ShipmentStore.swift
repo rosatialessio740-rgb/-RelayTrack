@@ -9,9 +9,10 @@ final class ShipmentStore: ObservableObject {
     @Published var lastError: String?
     @Published var courierRequiredFields: [String: [String]] = CourierRequiredFields.fallback
     @Published var courierNames: [String: String] = [:]
-    @Published var couriers: [CourierInfo] = []
+    @Published var couriers: [CourierInfo] = CourierCatalog.fallback
     @Published var couriersLoading = false
     @Published var couriersError: String?
+    @Published var couriersAreLive = false
     @Published var notificationFeed: [NotificationEntry] = []
     @Published var pendingOpenShipmentId: UUID?
 
@@ -29,6 +30,7 @@ final class ShipmentStore: ObservableObject {
         loadFromDisk()
         loadNotificationsFromDisk()
         loadWatchStatesFromDisk()
+        applyCourierCatalog(CourierCatalog.fallback)
         recomputeMissingFieldsForAll()
         seedWatchStatesIfNeeded()
     }
@@ -85,18 +87,8 @@ final class ShipmentStore: ObservableObject {
         defer { couriersLoading = false }
         do {
             let fetched = try await client.fetchCouriers()
-            var fields = CourierRequiredFields.fallback
-            var names: [String: String] = [:]
-            for courier in fetched {
-                let key = courier.courierCode.lowercased()
-                names[key] = courier.courierName
-                if let required = courier.requiredFields {
-                    fields[key] = required
-                }
-            }
-            couriers = fetched.sorted { $0.courierName.localizedCaseInsensitiveCompare($1.courierName) == .orderedAscending }
-            courierRequiredFields = fields
-            courierNames = names
+            applyCourierCatalog(fetched)
+            couriersAreLive = fetched.count > CourierCatalog.fallback.count
             for idx in shipments.indices {
                 enrichCourier(&shipments[idx])
             }
@@ -104,8 +96,25 @@ final class ShipmentStore: ObservableObject {
             saveToDisk()
         } catch {
             couriersError = error.localizedDescription
-            // Keep the built-in fallback map if the live courier list is unavailable.
+            if couriers.isEmpty {
+                applyCourierCatalog(CourierCatalog.fallback)
+            }
         }
+    }
+
+    private func applyCourierCatalog(_ list: [CourierInfo]) {
+        var fields = CourierRequiredFields.fallback
+        var names: [String: String] = [:]
+        for courier in list {
+            let key = courier.courierCode.lowercased()
+            names[key] = courier.courierName
+            if let required = courier.requiredFields {
+                fields[key] = required
+            }
+        }
+        couriers = list.sorted { $0.courierName.localizedCaseInsensitiveCompare($1.courierName) == .orderedAscending }
+        courierRequiredFields = fields
+        courierNames = names
     }
 
     func addShipment(
@@ -154,8 +163,9 @@ final class ShipmentStore: ObservableObject {
                 shipments[existingIndex] = updated
                 selectedShipmentId = updated.id
                 saveToDisk()
-                await refreshIfCourierStillUnknown(at: existingIndex, backendURL: backendURL)
                 await evaluateShipmentChanges(previous: previous, updated: shipments[existingIndex])
+                let shipmentId = shipments[existingIndex].id
+                Task { await pollAutoDetectIfNeeded(for: shipmentId, backendURL: backendURL) }
                 return shipments[existingIndex]
             } else {
                 var newShipment = Shipment(
@@ -184,8 +194,9 @@ final class ShipmentStore: ObservableObject {
                 shipments.insert(newShipment, at: 0)
                 selectedShipmentId = newShipment.id
                 saveToDisk()
-                await refreshIfCourierStillUnknown(at: 0, backendURL: backendURL)
                 seedWatchState(for: shipments[0])
+                let shipmentId = shipments[0].id
+                Task { await pollAutoDetectIfNeeded(for: shipmentId, backendURL: backendURL) }
                 return shipments[0]
             }
         } catch {
@@ -397,20 +408,26 @@ final class ShipmentStore: ObservableObject {
         }
     }
 
-    private func refreshIfCourierStillUnknown(at index: Int, backendURL: String) async {
-        guard shipments.indices.contains(index) else { return }
-        let current = shipments[index]
-        guard sanitizedCourierCode(current.courierCode) == nil,
-              let trackerId = current.trackerId, !trackerId.isEmpty else { return }
-        do {
-            let client = APIClient(baseURL: backendURL)
-            let response = try await client.refresh(trackerId: trackerId)
-            shipments[index].apply(response)
-            enrichCourier(&shipments[index])
-            applyClientRequiredFieldFallback(&shipments[index])
-            saveToDisk()
-        } catch {
-            // Keep the first successful tracking payload if the follow-up lookup fails.
+    func pollAutoDetectIfNeeded(for shipmentId: UUID, backendURL: String) async {
+        let delays: [UInt64] = [1_500_000_000, 2_500_000_000, 3_500_000_000]
+        for delay in delays {
+            guard let current = shipments.first(where: { $0.id == shipmentId }) else { return }
+            let courierUnknown = sanitizedCourierCode(current.courierCode) == nil
+            let waitingForEvents = current.events.isEmpty
+            guard (courierUnknown || waitingForEvents),
+                  let trackerId = current.trackerId, !trackerId.isEmpty else { return }
+            try? await Task.sleep(nanoseconds: delay)
+            guard let idx = shipments.firstIndex(where: { $0.id == shipmentId }) else { return }
+            do {
+                let client = APIClient(baseURL: backendURL)
+                let response = try await client.refresh(trackerId: trackerId)
+                shipments[idx].apply(response)
+                enrichCourier(&shipments[idx])
+                applyClientRequiredFieldFallback(&shipments[idx])
+                saveToDisk()
+            } catch {
+                // Keep the latest successful tracking payload if a follow-up lookup fails.
+            }
         }
     }
 

@@ -53,14 +53,20 @@ struct LiveTrackingView: View {
         .onAppear {
             fitMapToRealCoordinates()
             seedMissingFieldInputs()
+            pollAutoDetectIfNeeded()
         }
         .onChange(of: store.selectedShipmentId) { _, _ in
             fitMapToRealCoordinates()
             resetTranslationState()
             seedMissingFieldInputs()
+            pollAutoDetectIfNeeded()
         }
         .onChange(of: shipment?.syncedAt) { _, _ in
             fitMapToRealCoordinates()
+            seedMissingFieldInputs()
+        }
+        .onChange(of: shipment?.missingRequiredFields) { _, _ in
+            seedMissingFieldInputs()
         }
         .onChange(of: settings.languageRaw) { _, _ in
             resetTranslationState()
@@ -784,6 +790,16 @@ struct LiveTrackingView: View {
         missingPostCode = shipment?.destinationPostCode ?? ""
         missingCountryCode = shipment?.destinationCountryCode ?? "IT"
         missingFieldsError = nil
+    }
+
+    private func pollAutoDetectIfNeeded() {
+        guard let shipment else { return }
+        Task {
+            await store.pollAutoDetectIfNeeded(
+                for: shipment.id,
+                backendURL: settings.normalizedBackendURL
+            )
+        }
     }
 
     private func toggleTranslation() async {

@@ -51,6 +51,32 @@ struct TrackingEvent: Codable, Identifiable, Hashable {
         case longitude
     }
 
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ship24EventId = try c.decodeIfPresent(String.self, forKey: .ship24EventId)
+        statusMilestone = try c.decodeIfPresent(String.self, forKey: .statusMilestone)
+        statusDescription = try c.decodeIfPresent(String.self, forKey: .statusDescription)
+        location = try c.decodeIfPresent(String.self, forKey: .location)
+        occurredAt = try c.decodeIfPresent(String.self, forKey: .occurredAt)
+        courierCode = Self.decodeCourierCode(from: c, forKey: .courierCode)
+        latitude = try c.decodeIfPresent(Double.self, forKey: .latitude)
+        longitude = try c.decodeIfPresent(Double.self, forKey: .longitude)
+    }
+
+    private static func decodeCourierCode(
+        from container: KeyedDecodingContainer<CodingKeys>,
+        forKey key: CodingKeys
+    ) -> String? {
+        if let value = try? container.decodeIfPresent(String.self, forKey: key) {
+            let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return trimmed.isEmpty ? nil : trimmed
+        }
+        if let values = try? container.decodeIfPresent([String].self, forKey: key) {
+            return values?.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        }
+        return nil
+    }
+
     var coordinate: CLLocationCoordinate2D? {
         guard let lat = latitude, let lon = longitude,
               lat.isFinite, lon.isFinite,
@@ -98,7 +124,7 @@ struct NormalizedTrackingResponse: Codable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         trackerId = try c.decodeIfPresent(String.self, forKey: .trackerId)
         trackingNumber = try c.decodeIfPresent(String.self, forKey: .trackingNumber)
-        courierCode = try c.decodeIfPresent(String.self, forKey: .courierCode)
+        courierCode = Self.decodeCourierCode(from: c, forKey: .courierCode)
         courierName = try c.decodeIfPresent(String.self, forKey: .courierName)
         statusMilestone = try c.decodeIfPresent(String.self, forKey: .statusMilestone)
         statusCategory = try c.decodeIfPresent(String.self, forKey: .statusCategory)
@@ -113,6 +139,20 @@ struct NormalizedTrackingResponse: Codable {
         destinationCountryCode = try c.decodeIfPresent(String.self, forKey: .destinationCountryCode)
         detectedCourierRequiredFields = try c.decodeIfPresent([String].self, forKey: .detectedCourierRequiredFields)
         missingRequiredFields = try c.decodeIfPresent([String].self, forKey: .missingRequiredFields)
+    }
+
+    private static func decodeCourierCode(
+        from container: KeyedDecodingContainer<CodingKeys>,
+        forKey key: CodingKeys
+    ) -> String? {
+        if let value = try? container.decodeIfPresent(String.self, forKey: key) {
+            let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return trimmed.isEmpty ? nil : trimmed
+        }
+        if let values = try? container.decodeIfPresent([String].self, forKey: key) {
+            return values?.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        }
+        return nil
     }
 }
 
@@ -304,8 +344,74 @@ struct CourierInfo: Codable, Identifiable, Hashable {
 
 typealias CourierItem = CourierInfo
 
-struct CouriersResponse: Codable {
+/// Built-in popular couriers so Add Shipment never collapses to a single chip
+/// if the live `/api/couriers` request is still loading or fails.
+enum CourierCatalog {
+    static let fallback: [CourierInfo] = [
+        CourierInfo(courierCode: "mondialrelay", courierName: "Mondial Relay", countryCode: "FR", requiredFields: ["destinationPostCode"]),
+        CourierInfo(courierCode: "it-post", courierName: "Poste Italiane", countryCode: "IT", requiredFields: nil),
+        CourierInfo(courierCode: "brt-it", courierName: "BRT", countryCode: "IT", requiredFields: nil),
+        CourierInfo(courierCode: "gls", courierName: "GLS", countryCode: nil, requiredFields: ["destinationPostCode"]),
+        CourierInfo(courierCode: "gls-it", courierName: "GLS Italia", countryCode: "IT", requiredFields: nil),
+        CourierInfo(courierCode: "dhl", courierName: "DHL", countryCode: nil, requiredFields: nil),
+        CourierInfo(courierCode: "dhl-group", courierName: "DHL Group", countryCode: nil, requiredFields: ["destinationPostCode"]),
+        CourierInfo(courierCode: "ups", courierName: "UPS", countryCode: nil, requiredFields: nil),
+        CourierInfo(courierCode: "fedex", courierName: "FedEx", countryCode: nil, requiredFields: nil),
+        CourierInfo(courierCode: "dpd", courierName: "DPD", countryCode: nil, requiredFields: ["destinationCountryCode", "destinationPostCode"]),
+        CourierInfo(courierCode: "nl-post", courierName: "PostNL", countryCode: "NL", requiredFields: ["destinationCountryCode", "destinationPostCode"]),
+        CourierInfo(courierCode: "amazon", courierName: "Amazon", countryCode: nil, requiredFields: nil),
+        CourierInfo(courierCode: "inpost-it", courierName: "InPost Italia", countryCode: "IT", requiredFields: nil),
+        CourierInfo(courierCode: "sda-it", courierName: "SDA", countryCode: "IT", requiredFields: nil),
+        CourierInfo(courierCode: "poste-it-delivery", courierName: "Poste Delivery", countryCode: "IT", requiredFields: nil),
+    ]
+}
+
+struct CouriersResponse: Decodable {
     let couriers: [CourierInfo]
+
+    enum CodingKeys: String, CodingKey {
+        case couriers
+    }
+
+    init(from decoder: Decoder) throws {
+        if let keyed = try? decoder.container(keyedBy: CodingKeys.self), keyed.contains(.couriers) {
+            couriers = try Self.decodeLossyList(from: keyed, forKey: .couriers)
+            return
+        }
+        var unkeyed = try decoder.unkeyedContainer()
+        var items: [CourierInfo] = []
+        while !unkeyed.isAtEnd {
+            let lossy = try unkeyed.decode(LossyCourier.self)
+            if let courier = lossy.value, !courier.courierCode.isEmpty {
+                items.append(courier)
+            }
+        }
+        couriers = items
+    }
+
+    private static func decodeLossyList(
+        from container: KeyedDecodingContainer<CodingKeys>,
+        forKey key: CodingKeys
+    ) throws -> [CourierInfo] {
+        var nested = try container.nestedUnkeyedContainer(forKey: key)
+        var items: [CourierInfo] = []
+        while !nested.isAtEnd {
+            let lossy = try nested.decode(LossyCourier.self)
+            if let courier = lossy.value, !courier.courierCode.isEmpty {
+                items.append(courier)
+            }
+        }
+        return items
+    }
+}
+
+private struct LossyCourier: Decodable {
+    let value: CourierInfo?
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        value = try? container.decode(CourierInfo.self)
+    }
 }
 
 struct TranslateResponse: Codable {

@@ -72,7 +72,13 @@ struct APIClient {
             throw parseServerError(status: http.statusCode, data: data)
         }
         do {
-            return try JSONDecoder().decode(CouriersResponse.self, from: data).couriers
+            let decoded = try JSONDecoder().decode(CouriersResponse.self, from: data).couriers
+            if decoded.isEmpty {
+                throw APIError.decoding("elenco corrieri vuoto")
+            }
+            return decoded
+        } catch let apiError as APIError {
+            throw apiError
         } catch {
             throw APIError.decoding(error.localizedDescription)
         }
