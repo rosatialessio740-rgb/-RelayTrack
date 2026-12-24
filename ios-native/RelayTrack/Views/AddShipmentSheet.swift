@@ -21,6 +21,12 @@ struct AddShipmentSheet: View {
     @State private var destinationCountryCode = "IT"
     @State private var errorMessage: String?
     @State private var isSubmitting = false
+    @State private var showAllCouriers = false
+    @FocusState private var focusedField: Field?
+
+    private enum Field: Hashable {
+        case tracking, nickname, manualCourier, postCode
+    }
 
     private var l10n: L10n { L10n(lang: settings.language) }
 
@@ -83,11 +89,14 @@ struct AddShipmentSheet: View {
                                 .textInputAutocapitalization(.characters)
                                 .autocorrectionDisabled()
                                 .foregroundStyle(Theme.textPrimary)
+                                .focused($focusedField, equals: .tracking)
+                                .submitLabel(.next)
                         }
 
                         fieldCard(label: l10n.nicknameLabel, icon: "tag") {
                             TextField(l10n.nicknamePlaceholder, text: $nickname)
                                 .foregroundStyle(Theme.textPrimary)
+                                .focused($focusedField, equals: .nickname)
                         }
 
                         VStack(alignment: .leading, spacing: 10) {
@@ -105,11 +114,47 @@ struct AddShipmentSheet: View {
                                 }
                             }
 
+                            Button {
+                                showAllCouriers = true
+                            } label: {
+                                HStack {
+                                    Image(systemName: "list.bullet")
+                                    Text(l10n.allCouriersAction)
+                                        .font(.subheadline.weight(.semibold))
+                                    Spacer()
+                                    if let code = effectiveCourierCode,
+                                       courierPicks.contains(where: { $0.code == code }) == false {
+                                        Text(selectedCourierTitle)
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(Theme.accent)
+                                            .lineLimit(1)
+                                    }
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(Theme.textTertiary)
+                                }
+                                .foregroundStyle(Theme.textPrimary)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 12)
+                                .contentShape(Rectangle())
+                                .liquidGlassCard(cornerRadius: 18, interactive: true)
+                            }
+                            .buttonStyle(.plain)
+
+                            if let code = effectiveCourierCode,
+                               courierPicks.contains(where: { $0.code == code }) == false {
+                                Text("\(l10n.selectedCourierLabel): \(selectedCourierTitle)")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Theme.accent)
+                                    .transition(.opacity.combined(with: .move(edge: .top)))
+                            }
+
                             fieldCard(label: l10n.courierCodePlaceholder, icon: "shippingbox") {
                                 TextField(l10n.courierCodeManualPlaceholder, text: $manualCourierCode)
                                     .textInputAutocapitalization(.never)
                                     .autocorrectionDisabled()
                                     .foregroundStyle(Theme.textPrimary)
+                                    .focused($focusedField, equals: .manualCourier)
                             }
                         }
 
@@ -126,6 +171,7 @@ struct AddShipmentSheet: View {
                                             .textInputAutocapitalization(.characters)
                                             .autocorrectionDisabled()
                                             .foregroundStyle(Theme.textPrimary)
+                                            .focused($focusedField, equals: .postCode)
                                     }
                                 }
 
@@ -195,7 +241,9 @@ struct AddShipmentSheet: View {
                     .padding(.top, 12)
                     .padding(.bottom, 28)
                     .animation(.spring(response: 0.38, dampingFraction: 0.86), value: requiredFields)
+                    .animation(.spring(response: 0.38, dampingFraction: 0.86), value: effectiveCourierCode)
                 }
+                .scrollDismissesKeyboard(.interactively)
             }
             .navigationTitle(l10n.addShipment)
             .navigationBarTitleDisplayMode(.inline)
@@ -213,6 +261,14 @@ struct AddShipmentSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .sheet(isPresented: $showAllCouriers) {
+            AllCouriersPickerSheet(selectedCode: selectedCourierCode) { code in
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
+                    selectedCourierCode = code
+                    manualCourierCode = ""
+                }
+            }
+        }
         .task {
             await store.loadCouriers(backendURL: settings.normalizedBackendURL)
         }
@@ -262,6 +318,7 @@ struct AddShipmentSheet: View {
     }
 
     private func submit() async {
+        focusedField = nil
         let cleaned = trackingNumber.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: " ", with: "")
         guard cleaned.count >= 4 else {
             errorMessage = l10n.invalidCodeError
@@ -293,6 +350,104 @@ struct AddShipmentSheet: View {
             dismiss()
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+}
+
+struct AllCouriersPickerSheet: View {
+    @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var store: ShipmentStore
+    @Environment(\.dismiss) private var dismiss
+
+    let selectedCode: String?
+    let onSelect: (String?) -> Void
+
+    @State private var query = ""
+
+    private var l10n: L10n { L10n(lang: settings.language) }
+
+    private var filtered: [CourierInfo] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return store.couriers }
+        return store.couriers.filter {
+            $0.courierName.localizedCaseInsensitiveContains(q)
+                || $0.courierCode.localizedCaseInsensitiveContains(q)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Theme.background.ignoresSafeArea()
+
+                if store.couriersLoading && store.couriers.isEmpty {
+                    VStack(spacing: 12) {
+                        ProgressView()
+                            .tint(Theme.accent)
+                        Text(l10n.couriersLoading)
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                } else if store.couriers.isEmpty {
+                    VStack(spacing: 12) {
+                        Text(store.couriersError ?? l10n.couriersLoadError)
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 24)
+                        Button(l10n.retryAction) {
+                            Task { await store.loadCouriers(backendURL: settings.normalizedBackendURL) }
+                        }
+                        .glassPrimaryButton()
+                    }
+                } else if filtered.isEmpty {
+                    Text(l10n.noCouriersMatch)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.textSecondary)
+                } else {
+                    List(filtered) { courier in
+                        Button {
+                            onSelect(courier.courierCode)
+                            dismiss()
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(courier.courierName)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(Theme.textPrimary)
+                                    Text(courier.courierCode)
+                                        .font(.caption.monospaced())
+                                        .foregroundStyle(Theme.textSecondary)
+                                }
+                                Spacer()
+                                if selectedCode?.caseInsensitiveCompare(courier.courierCode) == .orderedSame {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(Theme.accent)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .listRowBackground(Theme.surface)
+                    }
+                    .scrollContentBackground(.hidden)
+                    .scrollDismissesKeyboard(.interactively)
+                }
+            }
+            .navigationTitle(l10n.allCouriersTitle)
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $query, prompt: l10n.searchCouriersPlaceholder)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(l10n.cancel) { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .task {
+            if store.couriers.isEmpty {
+                await store.loadCouriers(backendURL: settings.normalizedBackendURL)
+            }
         }
     }
 }

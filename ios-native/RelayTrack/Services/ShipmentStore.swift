@@ -9,6 +9,9 @@ final class ShipmentStore: ObservableObject {
     @Published var lastError: String?
     @Published var courierRequiredFields: [String: [String]] = CourierRequiredFields.fallback
     @Published var courierNames: [String: String] = [:]
+    @Published var couriers: [CourierInfo] = []
+    @Published var couriersLoading = false
+    @Published var couriersError: String?
     @Published var notificationFeed: [NotificationEntry] = []
     @Published var pendingOpenShipmentId: UUID?
 
@@ -49,36 +52,58 @@ final class ShipmentStore: ObservableObject {
         selectedShipmentId = shipment.id
     }
 
+    func sanitizedCourierCode(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let lower = trimmed.lowercased()
+        if ["auto", "autodetect", "auto-detect", "automatic"].contains(lower) {
+            return nil
+        }
+        return trimmed
+    }
+
     func requiredFields(for courierCode: String?) -> [String] {
-        guard let courierCode, !courierCode.isEmpty else { return [] }
-        if let live = courierRequiredFields[courierCode] {
+        guard let courierCode = sanitizedCourierCode(courierCode) else { return [] }
+        let key = courierCode.lowercased()
+        if let live = courierRequiredFields[key] ?? courierRequiredFields[courierCode] {
             return live
         }
-        return CourierRequiredFields.fallback[courierCode] ?? []
+        return CourierRequiredFields.fallback[key] ?? CourierRequiredFields.fallback[courierCode] ?? []
     }
 
     func courierDisplayName(for courierCode: String?) -> String? {
-        guard let courierCode, !courierCode.isEmpty else { return nil }
-        return courierNames[courierCode] ?? courierCode
+        guard let courierCode = sanitizedCourierCode(courierCode) else { return nil }
+        let key = courierCode.lowercased()
+        return courierNames[key] ?? courierNames[courierCode] ?? courierCode
     }
 
     func loadCouriers(backendURL: String) async {
         let client = APIClient(baseURL: backendURL)
+        couriersLoading = true
+        couriersError = nil
+        defer { couriersLoading = false }
         do {
-            let couriers = try await client.fetchCouriers()
+            let fetched = try await client.fetchCouriers()
             var fields = CourierRequiredFields.fallback
             var names: [String: String] = [:]
-            for courier in couriers {
-                names[courier.courierCode] = courier.courierName
+            for courier in fetched {
+                let key = courier.courierCode.lowercased()
+                names[key] = courier.courierName
                 if let required = courier.requiredFields {
-                    fields[courier.courierCode] = required
+                    fields[key] = required
                 }
             }
+            couriers = fetched.sorted { $0.courierName.localizedCaseInsensitiveCompare($1.courierName) == .orderedAscending }
             courierRequiredFields = fields
             courierNames = names
+            for idx in shipments.indices {
+                enrichCourier(&shipments[idx])
+            }
             recomputeMissingFieldsForAll()
             saveToDisk()
         } catch {
+            couriersError = error.localizedDescription
             // Keep the built-in fallback map if the live courier list is unavailable.
         }
     }
@@ -96,6 +121,7 @@ final class ShipmentStore: ObservableObject {
             .replacingOccurrences(of: " ", with: "")
         let cleanedPostCode = destinationPostCode?.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanedCountry = destinationCountryCode?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let cleanedCourier = sanitizedCourierCode(courierCode)
         let client = APIClient(baseURL: backendURL)
         isLoading = true
         lastError = nil
@@ -104,7 +130,7 @@ final class ShipmentStore: ObservableObject {
         do {
             let response = try await client.trackShipment(
                 trackingNumber: cleaned,
-                courierCode: courierCode,
+                courierCode: cleanedCourier,
                 destinationPostCode: cleanedPostCode,
                 destinationCountryCode: cleanedCountry
             )
@@ -123,19 +149,21 @@ final class ShipmentStore: ObservableObject {
                 }
                 let previous = shipments[existingIndex]
                 updated.apply(response)
+                enrichCourier(&updated)
                 applyClientRequiredFieldFallback(&updated)
                 shipments[existingIndex] = updated
                 selectedShipmentId = updated.id
                 saveToDisk()
-                await evaluateShipmentChanges(previous: previous, updated: updated)
-                return updated
+                await refreshIfCourierStillUnknown(at: existingIndex, backendURL: backendURL)
+                await evaluateShipmentChanges(previous: previous, updated: shipments[existingIndex])
+                return shipments[existingIndex]
             } else {
                 var newShipment = Shipment(
                     id: UUID(),
                     trackingNumber: response.trackingNumber ?? cleaned,
                     trackerId: response.trackerId,
                     nickname: nickname.trimmingCharacters(in: .whitespacesAndNewlines),
-                    courierCode: response.courierCode ?? courierCode,
+                    courierCode: response.courierCode ?? cleanedCourier,
                     courierName: response.courierName,
                     statusMilestone: response.statusMilestone,
                     statusCategory: StatusCategory(rawValue: response.statusCategory ?? "") ?? .pending,
@@ -151,12 +179,14 @@ final class ShipmentStore: ObservableObject {
                     destinationCountryCode: cleanedCountry?.isEmpty == false ? cleanedCountry : nil
                 )
                 newShipment.apply(response)
+                enrichCourier(&newShipment)
                 applyClientRequiredFieldFallback(&newShipment)
                 shipments.insert(newShipment, at: 0)
                 selectedShipmentId = newShipment.id
                 saveToDisk()
-                seedWatchState(for: newShipment)
-                return newShipment
+                await refreshIfCourierStillUnknown(at: 0, backendURL: backendURL)
+                seedWatchState(for: shipments[0])
+                return shipments[0]
             }
         } catch {
             lastError = error.localizedDescription
@@ -190,6 +220,7 @@ final class ShipmentStore: ObservableObject {
             if let idx = shipments.firstIndex(where: { $0.id == shipment.id }) {
                 let previous = shipments[idx]
                 shipments[idx].apply(response)
+                enrichCourier(&shipments[idx])
                 applyClientRequiredFieldFallback(&shipments[idx])
                 saveToDisk()
                 await evaluateShipmentChanges(
@@ -253,6 +284,7 @@ final class ShipmentStore: ObservableObject {
             }
             let previous = shipments[idx]
             shipments[idx].apply(response)
+            enrichCourier(&shipments[idx])
             applyClientRequiredFieldFallback(&shipments[idx])
             saveToDisk()
             await evaluateShipmentChanges(previous: previous, updated: shipments[idx])
@@ -329,7 +361,7 @@ final class ShipmentStore: ObservableObject {
             shipments = try decoder.decode([Shipment].self, from: data)
             selectedShipmentId = shipments.first?.id
         } catch {
-            shipments = []
+            lastError = error.localizedDescription
         }
     }
 
@@ -348,6 +380,37 @@ final class ShipmentStore: ObservableObject {
     private func recomputeMissingFieldsForAll() {
         for idx in shipments.indices {
             applyClientRequiredFieldFallback(&shipments[idx])
+        }
+    }
+
+    private func enrichCourier(_ shipment: inout Shipment) {
+        if let code = sanitizedCourierCode(shipment.courierCode) {
+            shipment.courierCode = code
+            if shipment.courierName == nil || shipment.courierName?.isEmpty == true || shipment.courierName == code {
+                shipment.courierName = courierDisplayName(for: code)
+            }
+            return
+        }
+        if let eventCode = shipment.events.compactMap({ sanitizedCourierCode($0.courierCode) }).first {
+            shipment.courierCode = eventCode
+            shipment.courierName = courierDisplayName(for: eventCode)
+        }
+    }
+
+    private func refreshIfCourierStillUnknown(at index: Int, backendURL: String) async {
+        guard shipments.indices.contains(index) else { return }
+        let current = shipments[index]
+        guard sanitizedCourierCode(current.courierCode) == nil,
+              let trackerId = current.trackerId, !trackerId.isEmpty else { return }
+        do {
+            let client = APIClient(baseURL: backendURL)
+            let response = try await client.refresh(trackerId: trackerId)
+            shipments[index].apply(response)
+            enrichCourier(&shipments[index])
+            applyClientRequiredFieldFallback(&shipments[index])
+            saveToDisk()
+        } catch {
+            // Keep the first successful tracking payload if the follow-up lookup fails.
         }
     }
 

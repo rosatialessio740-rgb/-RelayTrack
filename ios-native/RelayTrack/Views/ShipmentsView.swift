@@ -112,6 +112,7 @@ struct ShipmentsView: View {
                                 notificationsEnabled: settings.notificationsEnabled
                             )
                         }
+                        .animation(.spring(response: 0.42, dampingFraction: 0.86), value: filtered.map(\.id))
                     }
                 }
             }

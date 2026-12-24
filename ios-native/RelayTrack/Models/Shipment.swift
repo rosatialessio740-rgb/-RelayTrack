@@ -415,7 +415,18 @@ enum DateParser {
     }()
 
     static func parseISO(_ raw: String) -> Date? {
-        isoWithFractional.date(from: raw) ?? isoStandard.date(from: raw)
+        if let date = isoWithFractional.date(from: raw) ?? isoStandard.date(from: raw) {
+            return date
+        }
+        let normalized = raw.replacingOccurrences(of: " ", with: "T")
+        if let date = isoWithFractional.date(from: normalized) ?? isoStandard.date(from: normalized) {
+            return date
+        }
+        let fallback = DateFormatter()
+        fallback.locale = Locale(identifier: "en_US_POSIX")
+        fallback.timeZone = TimeZone(secondsFromGMT: 0)
+        fallback.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+        return fallback.date(from: String(normalized.prefix(19)))
     }
 
     static func shortDisplay(_ raw: String?, language: AppLanguage) -> String {

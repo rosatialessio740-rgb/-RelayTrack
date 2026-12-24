@@ -101,13 +101,22 @@ struct L10n {
 
     // Add Shipment Sheet
     var trackingCodeLabel: String { t("Codice di tracking", "Tracking Number") }
-    var trackingCodePlaceholder: String { t("Es. 1Z999AA10123456784", "e.g. 1Z999AA10123456784") }
+    var trackingCodePlaceholder: String { t("Es. MR123456", "e.g. MR123456") }
     var nicknameLabel: String { t("Nome pacco (opzionale)", "Package Name (optional)") }
     var nicknamePlaceholder: String { t("Es. AirPods Pro, Ordine Amazon", "e.g. MacBook Pro, Amazon Order") }
     var courierCodeLabel: String { t("Corriere (opzionale)", "Courier (optional)") }
     var courierCodePlaceholder: String { t("Auto-rilevamento Ship24", "Auto-detect via Ship24") }
     var courierAutoDetect: String { t("Auto-rilevamento", "Auto-detect") }
     var courierCodeManualPlaceholder: String { t("Oppure inserisci il codice corriere", "Or enter a courier code") }
+    var allCouriersAction: String { t("Tutti i corrieri", "All couriers") }
+    var allCouriersTitle: String { t("Tutti i corrieri", "All couriers") }
+    var searchCouriersPlaceholder: String { t("Cerca nome o codice", "Search name or code") }
+    var couriersLoading: String { t("Caricamento corrieri...", "Loading couriers...") }
+    var couriersLoadError: String { t("Impossibile caricare l'elenco corrieri. Riprova.", "Could not load the courier list. Try again.") }
+    var retryAction: String { t("Riprova", "Retry") }
+    var noCouriersMatch: String { t("Nessun corriere corrisponde alla ricerca", "No couriers match this search") }
+    var selectedCourierLabel: String { t("Corriere selezionato", "Selected courier") }
+    var refreshErrorTitle: String { t("Aggiornamento non riuscito", "Refresh failed") }
     var destinationPostCodeLabel: String { t("CAP di destinazione", "Destination Postal Code") }
     var destinationPostCodePlaceholder: String { t("Es. 00100", "e.g. 00100") }
     var destinationCountryLabel: String { t("Paese di destinazione", "Destination Country") }

@@ -9,9 +9,15 @@ Tutti gli orari sono in ora di Roma (CET).
 - Notifiche iOS locali reali (`UNUserNotificationCenter`) e centro notifiche in-app persistente: badge non letti, tap per aprire Live Tracking, segna tutte come lette, svuota. Nessun APNs / account Apple Developer a pagamento.
 - Refresh in foreground e `BGAppRefreshTask` per rilevare nuovi stati, eventi, consegne o CAP mancante e registrare solo aggiornamenti reali.
 
+### Aggiunto
+- Selettore **Tutti i corrieri** con ricerca locale sull'elenco live `GET /api/couriers`.
+- Animazioni spring native per filtri, lista spedizioni, Timeline/Mappa, traduzione e comparsa dei campi CAP/Paese.
+
 ### Corretto
 - Ripristinato l'aspetto Liquid Glass di Run #7 (vetro interattivo, proporzioni e padding originali) dopo il feedback visivo su iPhone 14.
 - Tap al primo tocco mantenuto con correzioni non visive: `.contentShape`, overlay decorativi senza hit testing, e `DragGesture` della tendina limitato alla maniglia.
+- Auto-rilevamento: `auto` non viene più inviato a Ship24; il corriere rilevato viene letto da eventi/tracker anche se `courierCode` è una stringa; nome e CAP richiesto si aggiornano dopo il rilevamento.
+- Esempio codice tracking accorciato a `MR123456`. Errori di refresh visibili in Home, tastiera richiudibile, parsing date più tollerante.
 
 ## [2.0.0] — 23/12/2026 (23:15 CET, ora di Roma)
 

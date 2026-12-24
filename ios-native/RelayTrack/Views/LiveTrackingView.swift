@@ -43,10 +43,13 @@ struct LiveTrackingView: View {
 
             if viewMode == .map {
                 mapModeContent
+                    .transition(.opacity.combined(with: .move(edge: .trailing)))
             } else {
                 timelineModeContent
+                    .transition(.opacity.combined(with: .move(edge: .leading)))
             }
         }
+        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: viewMode)
         .onAppear {
             fitMapToRealCoordinates()
             seedMissingFieldInputs()
@@ -336,6 +339,13 @@ struct LiveTrackingView: View {
                     .font(.system(.caption, design: .monospaced))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
+                if let courier = s.courierName ?? s.courierCode, !courier.isEmpty {
+                    Text(courier)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .lineLimit(1)
+                        .transition(.opacity)
+                }
             }
 
             Spacer()
@@ -735,6 +745,8 @@ struct LiveTrackingView: View {
                         .font(.subheadline.weight(isLatest ? .semibold : .medium))
                         .foregroundStyle(isLatest ? Theme.textPrimary : Theme.textPrimary.opacity(0.85))
                         .fixedSize(horizontal: false, vertical: true)
+                        .contentTransition(.opacity)
+                        .animation(.spring(response: 0.34, dampingFraction: 0.88), value: showTranslated)
 
                     Spacer(minLength: 6)
 

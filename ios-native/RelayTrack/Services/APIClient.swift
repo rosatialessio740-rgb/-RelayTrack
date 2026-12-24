@@ -93,8 +93,12 @@ struct APIClient {
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         var body: [String: String] = ["trackingNumber": trackingNumber]
-        if let courierCode, !courierCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            body["courierCode"] = courierCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let courierCode {
+            let cleanedCourier = courierCode.trimmingCharacters(in: .whitespacesAndNewlines)
+            let lower = cleanedCourier.lowercased()
+            if !cleanedCourier.isEmpty && !["auto", "autodetect", "auto-detect", "automatic"].contains(lower) {
+                body["courierCode"] = cleanedCourier
+            }
         }
         if let destinationPostCode {
             let cleaned = destinationPostCode.trimmingCharacters(in: .whitespacesAndNewlines)

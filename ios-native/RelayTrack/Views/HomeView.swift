@@ -44,12 +44,24 @@ struct HomeView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
                         topBar
+                        if let error = store.lastError, !error.isEmpty {
+                            Text(error)
+                                .font(.caption)
+                                .foregroundStyle(Theme.danger)
+                                .padding(12)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                        }
                         currentShippingSection
                         recentHeader
                         searchAndAddBar
                         filterChips
                         shipmentsListSection
                     }
+                    .animation(.spring(response: 0.42, dampingFraction: 0.86), value: filteredShipments.map(\.id))
+                    .animation(.spring(response: 0.42, dampingFraction: 0.86), value: store.shipments.count)
+                    .animation(.spring(response: 0.36, dampingFraction: 0.88), value: selectedFilter)
                     .padding(.horizontal, 18)
                     .padding(.top, 8)
                     .padding(.bottom, 28)
@@ -61,6 +73,7 @@ struct HomeView: View {
                         notificationsEnabled: settings.notificationsEnabled
                     )
                 }
+                .scrollDismissesKeyboard(.interactively)
             }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showAddSheet) {
@@ -444,6 +457,7 @@ struct HomeView: View {
                                 shipmentPendingDelete = shipment
                             }
                         )
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
                 }
             }
