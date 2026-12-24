@@ -9,15 +9,25 @@ final class ShipmentStore: ObservableObject {
     @Published var lastError: String?
     @Published var courierRequiredFields: [String: [String]] = CourierRequiredFields.fallback
     @Published var courierNames: [String: String] = [:]
+    @Published var notificationFeed: [NotificationEntry] = []
+    @Published var pendingOpenShipmentId: UUID?
 
     private let fileURL: URL
+    private let notificationsURL: URL
+    private let watchStateURL: URL
+    private var watchStates: [String: ShipmentWatchState] = [:]
 
     init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
         self.fileURL = docs.appendingPathComponent("relaytrack-shipments.json")
+        self.notificationsURL = docs.appendingPathComponent("relaytrack-notifications.json")
+        self.watchStateURL = docs.appendingPathComponent("relaytrack-watch-state.json")
         loadFromDisk()
+        loadNotificationsFromDisk()
+        loadWatchStatesFromDisk()
         recomputeMissingFieldsForAll()
+        seedWatchStatesIfNeeded()
     }
 
     var selectedShipment: Shipment? {
@@ -31,23 +41,8 @@ final class ShipmentStore: ObservableObject {
         shipments.filter { $0.statusCategory != .delivered }
     }
 
-    var notifications: [NotificationEntry] {
-        var list: [NotificationEntry] = []
-        for s in shipments {
-            for event in s.events.prefix(3) {
-                list.append(
-                    NotificationEntry(
-                        id: "\(s.id.uuidString)-\(event.id)",
-                        shipmentTitle: s.displayTitle,
-                        trackingNumber: s.trackingNumber,
-                        message: event.statusDescription ?? event.statusMilestone ?? "Aggiornamento",
-                        location: event.location,
-                        date: event.parsedDate
-                    )
-                )
-            }
-        }
-        return list.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+    var unreadNotificationCount: Int {
+        notificationFeed.filter { !$0.isRead }.count
     }
 
     func select(_ shipment: Shipment) {
@@ -126,11 +121,13 @@ final class ShipmentStore: ObservableObject {
                 if let cleanedCountry, !cleanedCountry.isEmpty {
                     updated.destinationCountryCode = cleanedCountry
                 }
+                let previous = shipments[existingIndex]
                 updated.apply(response)
                 applyClientRequiredFieldFallback(&updated)
                 shipments[existingIndex] = updated
                 selectedShipmentId = updated.id
                 saveToDisk()
+                await evaluateShipmentChanges(previous: previous, updated: updated)
                 return updated
             } else {
                 var newShipment = Shipment(
@@ -158,6 +155,7 @@ final class ShipmentStore: ObservableObject {
                 shipments.insert(newShipment, at: 0)
                 selectedShipmentId = newShipment.id
                 saveToDisk()
+                seedWatchState(for: newShipment)
                 return newShipment
             }
         } catch {
@@ -166,7 +164,12 @@ final class ShipmentStore: ObservableObject {
         }
     }
 
-    func refreshShipment(_ shipment: Shipment, backendURL: String) async {
+    func refreshShipment(
+        _ shipment: Shipment,
+        backendURL: String,
+        language: AppLanguage? = nil,
+        notificationsEnabled: Bool? = nil
+    ) async {
         let client = APIClient(baseURL: backendURL)
         isLoading = true
         lastError = nil
@@ -185,20 +188,36 @@ final class ShipmentStore: ObservableObject {
                 )
             }
             if let idx = shipments.firstIndex(where: { $0.id == shipment.id }) {
+                let previous = shipments[idx]
                 shipments[idx].apply(response)
                 applyClientRequiredFieldFallback(&shipments[idx])
                 saveToDisk()
+                await evaluateShipmentChanges(
+                    previous: previous,
+                    updated: shipments[idx],
+                    language: language,
+                    notificationsEnabled: notificationsEnabled
+                )
             }
         } catch {
             lastError = error.localizedDescription
         }
     }
 
-    func refreshAll(backendURL: String) async {
+    func refreshAll(
+        backendURL: String,
+        language: AppLanguage? = nil,
+        notificationsEnabled: Bool? = nil
+    ) async {
         guard !shipments.isEmpty else { return }
         let snapshot = shipments
         for shipment in snapshot {
-            await refreshShipment(shipment, backendURL: backendURL)
+            await refreshShipment(
+                shipment,
+                backendURL: backendURL,
+                language: language,
+                notificationsEnabled: notificationsEnabled
+            )
         }
     }
 
@@ -232,9 +251,11 @@ final class ShipmentStore: ObservableObject {
             if let cleanedCountry, !cleanedCountry.isEmpty {
                 shipments[idx].destinationCountryCode = cleanedCountry
             }
+            let previous = shipments[idx]
             shipments[idx].apply(response)
             applyClientRequiredFieldFallback(&shipments[idx])
             saveToDisk()
+            await evaluateShipmentChanges(previous: previous, updated: shipments[idx])
         } catch {
             lastError = error.localizedDescription
             throw error
@@ -246,13 +267,57 @@ final class ShipmentStore: ObservableObject {
         if selectedShipmentId == shipment.id {
             selectedShipmentId = shipments.first?.id
         }
+        notificationFeed.removeAll { $0.shipmentId == shipment.id }
+        watchStates.removeValue(forKey: shipment.id.uuidString)
         saveToDisk()
+        saveNotificationsToDisk()
+        saveWatchStatesToDisk()
     }
 
     func clearAll() {
         shipments.removeAll()
         selectedShipmentId = nil
+        notificationFeed.removeAll()
+        watchStates.removeAll()
         saveToDisk()
+        saveNotificationsToDisk()
+        saveWatchStatesToDisk()
+    }
+
+    func markNotificationRead(_ id: UUID) {
+        guard let idx = notificationFeed.firstIndex(where: { $0.id == id }) else { return }
+        notificationFeed[idx].isRead = true
+        saveNotificationsToDisk()
+    }
+
+    func markAllNotificationsRead() {
+        for idx in notificationFeed.indices {
+            notificationFeed[idx].isRead = true
+        }
+        saveNotificationsToDisk()
+    }
+
+    func clearNotifications() {
+        notificationFeed.removeAll()
+        saveNotificationsToDisk()
+    }
+
+    func appendTestNotification(language: AppLanguage) {
+        let l10n = L10n(lang: language)
+        let entry = NotificationEntry(
+            id: UUID(),
+            shipmentId: nil,
+            trackingNumber: "",
+            title: l10n.testNotificationTitle,
+            body: l10n.testNotificationBody,
+            location: nil,
+            createdAt: Date(),
+            isRead: false,
+            kind: .test
+        )
+        notificationFeed.insert(entry, at: 0)
+        trimNotificationFeed()
+        saveNotificationsToDisk()
     }
 
     private func loadFromDisk() {
@@ -313,6 +378,169 @@ final class ShipmentStore: ObservableObject {
             return (shipment.destinationCountryCode ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         default:
             return false
+        }
+    }
+
+    private func currentLanguage() -> AppLanguage {
+        AppLanguage(rawValue: UserDefaults.standard.string(forKey: "relaytrack.language") ?? "it") ?? .it
+    }
+
+    private func currentNotificationsEnabled() -> Bool {
+        if UserDefaults.standard.object(forKey: "relaytrack.notificationsEnabled") == nil {
+            return true
+        }
+        return UserDefaults.standard.bool(forKey: "relaytrack.notificationsEnabled")
+    }
+
+    private func seedWatchStatesIfNeeded() {
+        var changed = false
+        for shipment in shipments where watchStates[shipment.id.uuidString] == nil {
+            watchStates[shipment.id.uuidString] = ShipmentWatchState(shipment: shipment)
+            changed = true
+        }
+        if changed {
+            saveWatchStatesToDisk()
+        }
+    }
+
+    private func seedWatchState(for shipment: Shipment) {
+        watchStates[shipment.id.uuidString] = ShipmentWatchState(shipment: shipment)
+        saveWatchStatesToDisk()
+    }
+
+    private func evaluateShipmentChanges(
+        previous: Shipment,
+        updated: Shipment,
+        language: AppLanguage? = nil,
+        notificationsEnabled: Bool? = nil
+    ) async {
+        let key = updated.id.uuidString
+        let previousState = watchStates[key] ?? ShipmentWatchState(shipment: previous)
+        let lang = language ?? currentLanguage()
+        let enabled = notificationsEnabled ?? currentNotificationsEnabled()
+        let l10n = L10n(lang: lang)
+
+        var pending: [NotificationEntry] = []
+
+        if previousState.statusCategory != updated.statusCategory.rawValue
+            || (previousState.statusMilestone ?? "") != (updated.statusMilestone ?? "") {
+            let delivered = updated.statusCategory == .delivered
+            pending.append(
+                NotificationEntry(
+                    id: UUID(),
+                    shipmentId: updated.id,
+                    trackingNumber: updated.trackingNumber,
+                    title: delivered ? l10n.notificationDeliveredTitle(updated.displayTitle) : l10n.notificationStatusTitle(updated.displayTitle),
+                    body: l10n.notificationStatusBody(
+                        status: l10n.statusLabel(updated.statusCategory),
+                        milestone: updated.statusMilestone
+                    ),
+                    location: updated.latestLocation,
+                    createdAt: Date(),
+                    isRead: false,
+                    kind: delivered ? .delivered : .statusChanged
+                )
+            )
+        }
+
+        if previousState.latestEventFingerprint != updated.latestEventFingerprint
+            || updated.events.count > previousState.eventCount {
+            let latest = updated.events.first
+            pending.append(
+                NotificationEntry(
+                    id: UUID(),
+                    shipmentId: updated.id,
+                    trackingNumber: updated.trackingNumber,
+                    title: l10n.notificationEventTitle(updated.displayTitle),
+                    body: latest?.statusDescription ?? latest?.statusMilestone ?? l10n.notificationEventFallbackBody,
+                    location: latest?.location ?? updated.latestLocation,
+                    createdAt: Date(),
+                    isRead: false,
+                    kind: .newEvent
+                )
+            )
+        }
+
+        if !previousState.needsRequiredFields && updated.needsRequiredFields {
+            pending.append(
+                NotificationEntry(
+                    id: UUID(),
+                    shipmentId: updated.id,
+                    trackingNumber: updated.trackingNumber,
+                    title: l10n.notificationMissingFieldsTitle(updated.displayTitle),
+                    body: l10n.notificationMissingFieldsBody,
+                    location: updated.latestLocation,
+                    createdAt: Date(),
+                    isRead: false,
+                    kind: .missingRequiredFields
+                )
+            )
+        }
+
+        watchStates[key] = ShipmentWatchState(shipment: updated)
+        saveWatchStatesToDisk()
+
+        guard !pending.isEmpty else { return }
+
+        // Keep one notification per meaningful change, newest first. If status and event
+        // both changed, keep both so the feed stays honest about what actually arrived.
+        for entry in pending.reversed() {
+            notificationFeed.insert(entry, at: 0)
+        }
+        trimNotificationFeed()
+        saveNotificationsToDisk()
+
+        for entry in pending {
+            await LocalNotificationService.shared.postShipmentUpdate(entry, enabled: enabled)
+        }
+    }
+
+    private func trimNotificationFeed() {
+        if notificationFeed.count > 120 {
+            notificationFeed = Array(notificationFeed.prefix(120))
+        }
+    }
+
+    private func loadNotificationsFromDisk() {
+        guard FileManager.default.fileExists(atPath: notificationsURL.path) else { return }
+        do {
+            let data = try Data(contentsOf: notificationsURL)
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            notificationFeed = try decoder.decode([NotificationEntry].self, from: data)
+        } catch {
+            notificationFeed = []
+        }
+    }
+
+    private func saveNotificationsToDisk() {
+        do {
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            encoder.outputFormatting = [.prettyPrinted]
+            let data = try encoder.encode(notificationFeed)
+            try data.write(to: notificationsURL, options: [.atomic])
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    private func loadWatchStatesFromDisk() {
+        guard FileManager.default.fileExists(atPath: watchStateURL.path) else { return }
+        do {
+            let data = try Data(contentsOf: watchStateURL)
+            watchStates = try JSONDecoder().decode([String: ShipmentWatchState].self, from: data)
+        } catch {
+            watchStates = [:]
+        }
+    }
+
+    private func saveWatchStatesToDisk() {
+        do {
+            let data = try JSONEncoder().encode(watchStates)
+            try data.write(to: watchStateURL, options: [.atomic])
+        } catch {
+            lastError = error.localizedDescription
         }
     }
 }

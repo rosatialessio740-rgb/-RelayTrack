@@ -3,6 +3,8 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var store: ShipmentStore
+    @EnvironmentObject private var notifications: LocalNotificationService
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab: AppTab = .home
 
     private var l10n: L10n { L10n(lang: settings.language) }
@@ -21,6 +23,24 @@ struct RootView: View {
         .task {
             await store.loadCouriers(backendURL: settings.normalizedBackendURL)
         }
+        .onChange(of: store.pendingOpenShipmentId) { _, shipmentId in
+            guard let shipmentId else { return }
+            if let shipment = store.shipments.first(where: { $0.id == shipmentId }) {
+                store.select(shipment)
+                selectedTab = .liveTracking
+            }
+            store.pendingOpenShipmentId = nil
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task {
+                    await notifications.refreshAuthorizationStatus()
+                    await AppServices.shared.refreshShipmentsOnForegroundIfNeeded()
+                }
+            } else if phase == .background {
+                BackgroundRefreshScheduler.schedule()
+            }
+        }
     }
 
     private var mainTabs: some View {
@@ -29,7 +49,7 @@ struct RootView: View {
                 HomeView(selectedTab: $selectedTab)
             }
             Tab(l10n.tabTracking, systemImage: "map.fill", value: AppTab.liveTracking) {
-                LiveTrackingView()
+                LiveTrackingView(selectedTab: $selectedTab)
             }
             Tab(l10n.tabShipments, systemImage: "shippingbox.fill", value: AppTab.shipments) {
                 ShipmentsView(selectedTab: $selectedTab)

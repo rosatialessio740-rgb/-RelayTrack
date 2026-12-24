@@ -356,13 +356,49 @@ struct BackendErrorResponse: Codable {
     let retryAfterSeconds: Double?
 }
 
-struct NotificationEntry: Identifiable, Hashable {
-    let id: String
-    let shipmentTitle: String
+enum NotificationKind: String, Codable, Hashable {
+    case statusChanged
+    case newEvent
+    case delivered
+    case missingRequiredFields
+    case test
+}
+
+struct NotificationEntry: Codable, Identifiable, Hashable {
+    let id: UUID
+    let shipmentId: UUID?
     let trackingNumber: String
-    let message: String
+    let title: String
+    let body: String
     let location: String?
-    let date: Date?
+    let createdAt: Date
+    var isRead: Bool
+    let kind: NotificationKind
+}
+
+struct ShipmentWatchState: Codable, Hashable {
+    var statusCategory: String
+    var statusMilestone: String?
+    var latestEventFingerprint: String
+    var eventCount: Int
+    var needsRequiredFields: Bool
+
+    init(shipment: Shipment) {
+        statusCategory = shipment.statusCategory.rawValue
+        statusMilestone = shipment.statusMilestone
+        latestEventFingerprint = shipment.latestEventFingerprint
+        eventCount = shipment.events.count
+        needsRequiredFields = shipment.needsRequiredFields
+    }
+}
+
+extension Shipment {
+    var latestEventFingerprint: String {
+        if let latest = events.first {
+            return latest.id
+        }
+        return "none|\(statusCategory.rawValue)|\(statusMilestone ?? "")|\(lastEventAt ?? "")"
+    }
 }
 
 enum DateParser {

@@ -146,14 +146,71 @@ struct L10n {
     // Shipments Archive
     var allShipmentsTitle: String { t("Tutte le spedizioni", "All Shipments") }
     var deleteAction: String { t("Elimina", "Delete") }
+    var deleteShipmentAction: String { t("Elimina spedizione", "Delete shipment") }
+    var deleteShipmentTitle: String { t("Eliminare questa spedizione?", "Delete this shipment?") }
+    func deleteShipmentMessage(_ title: String) -> String {
+        t("Verrà rimossa solo \"\(title)\" da questo iPhone. Le altre spedizioni restano salvate.",
+          "Only \"\(title)\" will be removed from this iPhone. Your other shipments stay saved.")
+    }
     var openLiveAction: String { t("Apri Live", "Open Live") }
     var pullToRefreshHint: String { t("Trascina giù per aggiornare", "Pull down to refresh") }
     var eventsCountSuffix: String { t("eventi", "events") }
 
     // Notifications
     var notificationsTitle: String { t("Notifiche", "Notifications") }
-    var noNotifications: String { t("Nessun aggiornamento recente", "No recent updates") }
+    var noNotifications: String { t("Nessuna notifica ancora", "No notifications yet") }
+    var noNotificationsBody: String {
+        t("Qui compaiono solo aggiornamenti reali dopo un refresh: nuovo stato, nuovo evento, consegna o CAP mancante.",
+          "Only real updates appear here after a refresh: a new status, a new event, a delivery, or a missing postal code.")
+    }
+    var markAllRead: String { t("Segna tutte come lette", "Mark all as read") }
+    var clearNotifications: String { t("Svuota notifiche", "Clear notifications") }
+    var unreadBadgeAccessibility: String { t("Notifiche non lette", "Unread notifications") }
     var done: String { t("Chiudi", "Done") }
+    var notificationsSection: String { t("Notifiche", "Notifications") }
+    var notificationsToggle: String { t("Notifiche aggiornamenti", "Update Notifications") }
+    var sendTestNotification: String { t("Invia notifica di test", "Send test notification") }
+    var sendingTestNotification: String { t("Invio notifica...", "Sending notification...") }
+    var testNotificationSent: String { t("Notifica di test inviata. Controlla il banner iOS.", "Test notification sent. Check the iOS banner.") }
+    var testNotificationFailed: String { t("Impossibile inviare la notifica. Controlla i permessi iOS.", "Could not send the notification. Check iOS permission.") }
+    var testNotificationTitle: String { t("RelayTrack — notifica di test", "RelayTrack — test notification") }
+    var testNotificationBody: String {
+        t("Le notifiche locali funzionano su questo iPhone. Gli aggiornamenti reali arrivano dopo un refresh.",
+          "Local notifications work on this iPhone. Real updates arrive after a refresh.")
+    }
+    var notificationsLocalNote: String {
+        t("Gli aggiornamenti generano notifiche iOS locali quando l'app aggiorna le spedizioni (apertura, pull-to-refresh o refresh in background se iOS lo consente). Non serve un account Apple Developer a pagamento né un server APNs.",
+          "Updates create local iOS notifications when the app refreshes shipments (on open, pull-to-refresh, or background refresh if iOS allows it). No paid Apple Developer account or APNs push server is required.")
+    }
+    var notificationsDeniedNote: String {
+        t("Le notifiche sono disattivate in Impostazioni iOS. Apri Impostazioni per consentire banner e suoni.",
+          "Notifications are turned off in iOS Settings. Open Settings to allow banners and sounds.")
+    }
+    var openIOSSettings: String { t("Apri Impostazioni iOS", "Open iOS Settings") }
+    var notificationPermissionNeeded: String { t("Consenti le notifiche per ricevere banner e suoni.", "Allow notifications to receive banners and sounds.") }
+    func notificationStatusTitle(_ shipment: String) -> String {
+        t("Aggiornamento: \(shipment)", "Update: \(shipment)")
+    }
+    func notificationDeliveredTitle(_ shipment: String) -> String {
+        t("Consegnato: \(shipment)", "Delivered: \(shipment)")
+    }
+    func notificationEventTitle(_ shipment: String) -> String {
+        t("Nuovo evento: \(shipment)", "New event: \(shipment)")
+    }
+    func notificationMissingFieldsTitle(_ shipment: String) -> String {
+        t("Serve CAP: \(shipment)", "Postal code needed: \(shipment)")
+    }
+    func notificationStatusBody(status: String, milestone: String?) -> String {
+        if let milestone, !milestone.isEmpty {
+            return t("Nuovo stato: \(status) · \(milestone)", "New status: \(status) · \(milestone)")
+        }
+        return t("Nuovo stato: \(status)", "New status: \(status)")
+    }
+    var notificationEventFallbackBody: String { t("Il corriere ha pubblicato un nuovo evento di tracking.", "The courier published a new tracking event.") }
+    var notificationMissingFieldsBody: String {
+        t("Il corriere richiede CAP o paese di destinazione per mostrare gli eventi.",
+          "The courier needs the destination postal code or country to show tracking events.")
+    }
 
     // Profile & Settings
     var profileTitle: String { t("Profilo e Impostazioni", "Profile & Settings") }
@@ -162,7 +219,6 @@ struct L10n {
     var locationLabel: String { t("Città / Paese", "City / Country") }
     var preferencesSection: String { t("Preferenze", "Preferences") }
     var languageLabel: String { t("Lingua app", "App Language") }
-    var notificationsToggle: String { t("Notifiche aggiornamenti", "Update Notifications") }
     var backendSection: String { t("Connessione Backend", "Backend Connection") }
     var backendURLLabel: String { t("URL backend", "Backend URL") }
     var backendHint: String {

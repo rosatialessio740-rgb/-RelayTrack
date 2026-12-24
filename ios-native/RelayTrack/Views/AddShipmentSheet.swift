@@ -144,7 +144,9 @@ struct AddShipmentSheet: View {
                                         .padding(.horizontal, 14)
                                         .padding(.vertical, 10)
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                        .liquidGlassCard(cornerRadius: 18, interactive: true)
+                                        .frame(minHeight: 44)
+                                        .contentShape(Rectangle())
+                                        .liquidGlassCard(cornerRadius: 18)
                                     }
                                 }
                             }
@@ -183,7 +185,9 @@ struct AddShipmentSheet: View {
                             }
                             .foregroundStyle(.white)
                             .padding(.vertical, 16)
+                            .frame(minHeight: 52)
                             .background(Theme.accent, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                         }
                         .buttonStyle(.plain)
                         .disabled(isSubmitting || trackingNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -204,7 +208,9 @@ struct AddShipmentSheet: View {
                         .foregroundStyle(Theme.textPrimary)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
-                        .liquidGlassCapsule(interactive: true)
+                        .frame(minHeight: 44)
+                        .contentShape(Capsule())
+                        .liquidGlassCapsule()
                 }
             }
         }
@@ -231,7 +237,7 @@ struct AddShipmentSheet: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 14)
-            .liquidGlassCard(cornerRadius: 18, interactive: true)
+            .liquidGlassCard(cornerRadius: 18)
         }
     }
 
@@ -249,8 +255,10 @@ struct AddShipmentSheet: View {
                 .foregroundStyle(selected ? .white : Theme.textPrimary)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
+                .frame(minHeight: 44)
                 .background(selected ? Theme.accent : Color.clear, in: Capsule())
-                .liquidGlassCapsule(interactive: true, tint: selected ? Theme.accent : nil)
+                .contentShape(Capsule())
+                .liquidGlassCapsule(tint: selected ? Theme.accent : nil)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

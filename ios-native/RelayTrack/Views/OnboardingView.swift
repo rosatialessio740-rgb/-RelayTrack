@@ -19,6 +19,7 @@ struct OnboardingView: View {
                 endRadius: 420
             )
             .ignoresSafeArea()
+            .allowsHitTesting(false)
 
             VStack(spacing: 24) {
                 HStack {
@@ -95,6 +96,8 @@ struct OnboardingView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
+                    .frame(minHeight: 52)
+                    .contentShape(Rectangle())
                 }
                 .glassPrimaryButton()
                 .controlSize(.large)

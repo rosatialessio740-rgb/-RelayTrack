@@ -2,6 +2,16 @@
 
 Tutti gli orari sono in ora di Roma (CET).
 
+## [2.0.1] — 24/12/2026 (ora di Roma)
+
+### Aggiunto
+- Eliminazione di una singola spedizione dalla Home, dall'elenco Spedizioni e da Live Tracking, con conferma IT/EN. Resta disponibile anche lo svuotamento completo da Profilo.
+- Notifiche iOS locali reali (`UNUserNotificationCenter`) e centro notifiche in-app persistente: badge non letti, tap per aprire Live Tracking, segna tutte come lette, svuota. Nessun APNs / account Apple Developer a pagamento.
+- Refresh in foreground e `BGAppRefreshTask` per rilevare nuovi stati, eventi, consegne o CAP mancante e registrare solo aggiornamenti reali.
+
+### Corretto
+- Pulsanti, chip, tab Timeline/Mappa, tendina aggiornamenti, Add Shipment e toolbar: area di tocco minima 44pt, `.contentShape`, vetro dentro l'etichetta del pulsante, gesture di trascinamento limitata alla maniglia della tendina.
+
 ## [2.0.0] — 23/12/2026 (23:15 CET, ora di Roma)
 
 ### Aggiunto (App Nativa Swift + SwiftUI iOS 26)

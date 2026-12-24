@@ -8,6 +8,7 @@ struct ShipmentsView: View {
     @State private var searchText = ""
     @State private var selectedFilter: ShipmentFilter = .all
     @State private var showAddSheet = false
+    @State private var shipmentPendingDelete: Shipment?
 
     private var l10n: L10n { L10n(lang: settings.language) }
 
@@ -35,22 +36,21 @@ struct ShipmentsView: View {
                 Theme.background.ignoresSafeArea()
 
                 VStack(spacing: 12) {
-                    // Filter chips
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
                             ForEach(ShipmentFilter.allCases) { filter in
                                 let active = selectedFilter == filter
                                 Button {
-                                    withAnimation(.snappy(duration: 0.22)) {
-                                        selectedFilter = filter
-                                    }
+                                    selectedFilter = filter
                                 } label: {
                                     Text(l10n.filterLabel(filter))
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(active ? .white : Theme.textSecondary)
                                         .padding(.horizontal, 16)
                                         .padding(.vertical, 8)
+                                        .frame(minHeight: 44)
                                         .background(active ? Theme.accent : Theme.surface, in: Capsule())
+                                        .contentShape(Capsule())
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -72,6 +72,7 @@ struct ShipmentsView: View {
                                 showAddSheet = true
                             } label: {
                                 Label(l10n.addShipment, systemImage: "plus")
+                                    .frame(minHeight: 44)
                             }
                             .glassPrimaryButton()
                         }
@@ -79,16 +80,23 @@ struct ShipmentsView: View {
                     } else {
                         List {
                             ForEach(filtered) { shipment in
-                                ShipmentRowCard(shipment: shipment, language: settings.language) {
-                                    store.select(shipment)
-                                    selectedTab = .liveTracking
-                                }
+                                ShipmentRowCard(
+                                    shipment: shipment,
+                                    language: settings.language,
+                                    onTap: {
+                                        store.select(shipment)
+                                        selectedTab = .liveTracking
+                                    },
+                                    onDelete: {
+                                        shipmentPendingDelete = shipment
+                                    }
+                                )
                                 .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                                 .listRowBackground(Color.clear)
                                 .listRowSeparator(.hidden)
-                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                     Button(role: .destructive) {
-                                        store.delete(shipment)
+                                        shipmentPendingDelete = shipment
                                     } label: {
                                         Label(l10n.deleteAction, systemImage: "trash")
                                     }
@@ -98,7 +106,11 @@ struct ShipmentsView: View {
                         .listStyle(.plain)
                         .scrollContentBackground(.hidden)
                         .refreshable {
-                            await store.refreshAll(backendURL: settings.normalizedBackendURL)
+                            await store.refreshAll(
+                                backendURL: settings.normalizedBackendURL,
+                                language: settings.language,
+                                notificationsEnabled: settings.notificationsEnabled
+                            )
                         }
                     }
                 }
@@ -111,6 +123,8 @@ struct ShipmentsView: View {
                         showAddSheet = true
                     } label: {
                         Image(systemName: "plus")
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                 }
             }
@@ -119,6 +133,24 @@ struct ShipmentsView: View {
                     store.select(added)
                     selectedTab = .liveTracking
                 }
+            }
+            .alert(
+                l10n.deleteShipmentTitle,
+                isPresented: Binding(
+                    get: { shipmentPendingDelete != nil },
+                    set: { if !$0 { shipmentPendingDelete = nil } }
+                ),
+                presenting: shipmentPendingDelete
+            ) { shipment in
+                Button(l10n.deleteAction, role: .destructive) {
+                    store.delete(shipment)
+                    shipmentPendingDelete = nil
+                }
+                Button(l10n.cancel, role: .cancel) {
+                    shipmentPendingDelete = nil
+                }
+            } message: { shipment in
+                Text(l10n.deleteShipmentMessage(shipment.displayTitle))
             }
         }
     }

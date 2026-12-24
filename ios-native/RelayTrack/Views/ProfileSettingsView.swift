@@ -3,11 +3,14 @@ import SwiftUI
 struct ProfileSettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var store: ShipmentStore
+    @EnvironmentObject private var notifications: LocalNotificationService
 
     @State private var isTestingHealth = false
     @State private var healthResult: HealthCheckResult?
     @State private var healthError: String?
     @State private var showClearConfirm = false
+    @State private var isSendingTestNotification = false
+    @State private var testNotificationMessage: String?
 
     private var l10n: L10n { L10n(lang: settings.language) }
 
@@ -60,8 +63,59 @@ struct ProfileSettingsView: View {
                         Spacer()
                         LanguageTogglePill()
                     }
-                    Toggle(l10n.notificationsToggle, isOn: $settings.notificationsEnabled)
-                        .tint(Theme.accent)
+                }
+
+                Section {
+                    Toggle(l10n.notificationsToggle, isOn: Binding(
+                        get: { settings.notificationsEnabled },
+                        set: { newValue in
+                            Task { await setNotificationsEnabled(newValue) }
+                        }
+                    ))
+                    .tint(Theme.accent)
+
+                    Button {
+                        Task { await sendTestNotification() }
+                    } label: {
+                        HStack {
+                            if isSendingTestNotification {
+                                ProgressView()
+                                    .tint(Theme.accent)
+                            } else {
+                                Image(systemName: "bell.badge")
+                                    .foregroundStyle(Theme.accent)
+                            }
+                            Text(isSendingTestNotification ? l10n.sendingTestNotification : l10n.sendTestNotification)
+                            Spacer()
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .disabled(isSendingTestNotification)
+
+                    if notifications.authorizationStatus == .denied {
+                        Text(l10n.notificationsDeniedNote)
+                            .font(.caption)
+                            .foregroundStyle(Theme.warning)
+                        Button(l10n.openIOSSettings) {
+                            notifications.openSystemSettings()
+                        }
+                        .frame(minHeight: 44)
+                    } else if notifications.authorizationStatus == .notDetermined {
+                        Text(l10n.notificationPermissionNeeded)
+                            .font(.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+
+                    if let testNotificationMessage {
+                        Text(testNotificationMessage)
+                            .font(.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                } header: {
+                    Text(l10n.notificationsSection)
+                } footer: {
+                    Text(l10n.notificationsLocalNote)
                 }
 
                 // Backend Connection
@@ -92,6 +146,8 @@ struct ProfileSettingsView: View {
                             Text(isTestingHealth ? l10n.testingConnection : l10n.testConnection)
                             Spacer()
                         }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
                     .disabled(isTestingHealth)
 
@@ -152,6 +208,9 @@ struct ProfileSettingsView: View {
             .scrollContentBackground(.hidden)
             .background(Theme.background.ignoresSafeArea())
             .navigationTitle(l10n.profileTitle)
+            .task {
+                await notifications.refreshAuthorizationStatus()
+            }
             .confirmationDialog(
                 l10n.clearConfirmTitle,
                 isPresented: $showClearConfirm,
@@ -164,6 +223,46 @@ struct ProfileSettingsView: View {
             } message: {
                 Text(l10n.clearConfirmMessage)
             }
+        }
+    }
+
+    private func setNotificationsEnabled(_ enabled: Bool) async {
+        if enabled {
+            await notifications.refreshAuthorizationStatus()
+            if notifications.authorizationStatus == .denied {
+                settings.notificationsEnabled = false
+                return
+            }
+            if notifications.authorizationStatus == .notDetermined {
+                let granted = await notifications.requestPermission()
+                settings.notificationsEnabled = granted
+                return
+            }
+            settings.notificationsEnabled = true
+        } else {
+            settings.notificationsEnabled = false
+        }
+    }
+
+    private func sendTestNotification() async {
+        isSendingTestNotification = true
+        testNotificationMessage = nil
+        defer { isSendingTestNotification = false }
+
+        await notifications.refreshAuthorizationStatus()
+        if notifications.authorizationStatus == .denied {
+            settings.notificationsEnabled = false
+            testNotificationMessage = l10n.testNotificationFailed
+            return
+        }
+
+        let sent = await notifications.sendTestNotification(language: settings.language)
+        if sent {
+            settings.notificationsEnabled = true
+            store.appendTestNotification(language: settings.language)
+            testNotificationMessage = l10n.testNotificationSent
+        } else {
+            testNotificationMessage = l10n.testNotificationFailed
         }
     }
 

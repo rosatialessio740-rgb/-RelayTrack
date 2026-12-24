@@ -9,6 +9,7 @@ struct HomeView: View {
     @State private var selectedFilter: ShipmentFilter = .all
     @State private var showAddSheet = false
     @State private var showNotifications = false
+    @State private var shipmentPendingDelete: Shipment?
 
     private var l10n: L10n { L10n(lang: settings.language) }
 
@@ -54,7 +55,11 @@ struct HomeView: View {
                     .padding(.bottom, 28)
                 }
                 .refreshable {
-                    await store.refreshAll(backendURL: settings.normalizedBackendURL)
+                    await store.refreshAll(
+                        backendURL: settings.normalizedBackendURL,
+                        language: settings.language,
+                        notificationsEnabled: settings.notificationsEnabled
+                    )
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -65,14 +70,31 @@ struct HomeView: View {
                 }
             }
             .sheet(isPresented: $showNotifications) {
-                NotificationsSheet()
+                NotificationsSheet(selectedTab: $selectedTab)
+            }
+            .alert(
+                l10n.deleteShipmentTitle,
+                isPresented: Binding(
+                    get: { shipmentPendingDelete != nil },
+                    set: { if !$0 { shipmentPendingDelete = nil } }
+                ),
+                presenting: shipmentPendingDelete
+            ) { shipment in
+                Button(l10n.deleteAction, role: .destructive) {
+                    store.delete(shipment)
+                    shipmentPendingDelete = nil
+                }
+                Button(l10n.cancel, role: .cancel) {
+                    shipmentPendingDelete = nil
+                }
+            } message: { shipment in
+                Text(l10n.deleteShipmentMessage(shipment.displayTitle))
             }
         }
     }
 
     private var topBar: some View {
         HStack(spacing: 12) {
-            // User greeting pill in native Liquid Glass
             HStack(spacing: 10) {
                 ZStack {
                     Circle()
@@ -100,31 +122,42 @@ struct HomeView: View {
 
             Spacer(minLength: 4)
 
-            // Grouped sibling Liquid Glass controls: IT|EN + Notifications bell
             GlassGroup(spacing: 10) {
                 HStack(spacing: 8) {
                     LanguageTogglePill()
 
                     Button {
                         showNotifications = true
+                        Task {
+                            if settings.notificationsEnabled {
+                                await LocalNotificationService.shared.refreshAuthorizationStatus()
+                                if LocalNotificationService.shared.authorizationStatus == .notDetermined {
+                                    _ = await LocalNotificationService.shared.requestPermission()
+                                }
+                            }
+                        }
                     } label: {
                         ZStack(alignment: .topTrailing) {
                             Image(systemName: "bell.fill")
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(Theme.textPrimary)
-                                .frame(width: 40, height: 40)
+                                .frame(width: 44, height: 44)
 
-                            if !store.notifications.isEmpty && settings.notificationsEnabled {
-                                Circle()
-                                    .fill(Theme.accent)
-                                    .frame(width: 8, height: 8)
-                                    .offset(x: -9, y: 9)
+                            if store.unreadNotificationCount > 0 {
+                                Text(store.unreadNotificationCount > 99 ? "99+" : "\(store.unreadNotificationCount)")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 2)
+                                    .background(Theme.accent, in: Capsule())
+                                    .offset(x: 4, y: 4)
+                                    .accessibilityLabel(l10n.unreadBadgeAccessibility)
                             }
                         }
                         .contentShape(Circle())
+                        .liquidGlassCircle()
                     }
                     .buttonStyle(.plain)
-                    .liquidGlassCircle(interactive: true)
                     .accessibilityLabel(l10n.notificationsTitle)
                 }
             }
@@ -166,6 +199,7 @@ struct HomeView: View {
                     .font(.system(size: 86, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.18))
                     .offset(x: 10, y: 12)
+                    .allowsHitTesting(false)
 
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .top, spacing: 12) {
@@ -202,77 +236,98 @@ struct HomeView: View {
             }
             .frame(maxWidth: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         }
         .buttonStyle(.plain)
     }
 
     private func heroCard(for shipment: Shipment) -> some View {
-        Button {
-            store.select(shipment)
-            selectedTab = .liveTracking
-        } label: {
-            ZStack(alignment: .bottomTrailing) {
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(Theme.heroGradient)
+        ZStack(alignment: .topTrailing) {
+            Button {
+                store.select(shipment)
+                selectedTab = .liveTracking
+            } label: {
+                ZStack(alignment: .bottomTrailing) {
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .fill(Theme.heroGradient)
 
-                Image(systemName: "shippingbox.fill")
-                    .font(.system(size: 92, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.16))
-                    .offset(x: 14, y: 16)
+                    Image(systemName: "shippingbox.fill")
+                        .font(.system(size: 92, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.16))
+                        .offset(x: 14, y: 16)
+                        .allowsHitTesting(false)
 
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(shipment.displayTitle)
-                                .font(.system(size: 25, weight: .bold))
-                                .foregroundStyle(.white)
-                                .lineLimit(2)
-                                .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(shipment.displayTitle)
+                                    .font(.system(size: 25, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(2)
+                                    .fixedSize(horizontal: false, vertical: true)
 
-                            Text(l10n.statusLabel(shipment.statusCategory))
-                                .font(.system(size: 20, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.92))
+                                Text(l10n.statusLabel(shipment.statusCategory))
+                                    .font(.system(size: 20, weight: .semibold))
+                                    .foregroundStyle(.white.opacity(0.92))
+                                    .lineLimit(1)
+                            }
+                            .padding(.trailing, 88)
+
+                            Spacer(minLength: 0)
+                        }
+
+                        HStack(spacing: 8) {
+                            Text(shipment.trackingNumber)
+                                .font(.system(.caption, design: .monospaced).weight(.semibold))
+                                .foregroundStyle(Theme.accent)
                                 .lineLimit(1)
-                        }
-                        .padding(.trailing, 40)
-
-                        Spacer(minLength: 0)
-                    }
-
-                    HStack(spacing: 8) {
-                        Text(shipment.trackingNumber)
-                            .font(.system(.caption, design: .monospaced).weight(.semibold))
-                            .foregroundStyle(Theme.accent)
-                            .lineLimit(1)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(.white.opacity(0.88), in: Capsule())
-
-                        if shipment.needsRequiredFields {
-                            Text(l10n.capNeededBadge)
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 10)
+                                .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
-                                .background(Theme.accentDeep, in: Capsule())
+                                .background(.white.opacity(0.88), in: Capsule())
+
+                            if shipment.needsRequiredFields {
+                                Text(l10n.capNeededBadge)
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(Theme.accentDeep, in: Capsule())
+                            }
                         }
+                        .padding(.top, 26)
                     }
-                    .padding(.top, 26)
+                    .padding(20)
+                    .frame(maxWidth: .infinity, minHeight: 168, alignment: .topLeading)
+                    .overlay(alignment: .topTrailing) {
+                        Image(systemName: "chevron.right")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(Theme.accent)
+                            .frame(width: 34, height: 34)
+                            .background(.white, in: Circle())
+                            .padding(.top, 18)
+                            .padding(.trailing, 62)
+                            .allowsHitTesting(false)
+                    }
                 }
-                .padding(20)
-                .frame(maxWidth: .infinity, minHeight: 168, alignment: .topLeading)
-                .overlay(alignment: .topTrailing) {
-                    Image(systemName: "chevron.right")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 34, height: 34)
-                        .background(.white, in: Circle())
-                        .padding(18)
-                }
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
             }
-            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .buttonStyle(.plain)
+
+            Button {
+                shipmentPendingDelete = shipment
+            } label: {
+                Image(systemName: "trash.fill")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(Theme.accentDeep.opacity(0.92), in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .padding(12)
+            .accessibilityLabel(l10n.deleteShipmentAction)
         }
-        .buttonStyle(.plain)
     }
 
     private var recentHeader: some View {
@@ -286,6 +341,8 @@ struct HomeView: View {
             }
             .font(.subheadline.weight(.medium))
             .foregroundStyle(Theme.textSecondary)
+            .reliableTapTarget(minWidth: 72, minHeight: 44)
+            .buttonStyle(.plain)
         }
     }
 
@@ -304,13 +361,16 @@ struct HomeView: View {
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(Theme.textSecondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 13)
+            .padding(.vertical, 8)
             .background(Theme.surface, in: Capsule())
-            .overlay(Capsule().stroke(Theme.border, lineWidth: 1))
+            .overlay(Capsule().stroke(Theme.border, lineWidth: 1).allowsHitTesting(false))
 
             Button {
                 showAddSheet = true
@@ -320,9 +380,9 @@ struct HomeView: View {
                     .foregroundStyle(.white)
                     .frame(width: 48, height: 48)
                     .contentShape(Circle())
+                    .liquidGlassCircle(tint: Theme.accent)
             }
             .buttonStyle(.plain)
-            .liquidGlassCircle(interactive: true, tint: Theme.accent)
             .accessibilityLabel(l10n.addShipment)
         }
     }
@@ -333,22 +393,23 @@ struct HomeView: View {
                 ForEach(ShipmentFilter.allCases) { filter in
                     let isSelected = selectedFilter == filter
                     Button {
-                        withAnimation(.snappy(duration: 0.22)) {
-                            selectedFilter = filter
-                        }
+                        selectedFilter = filter
                     } label: {
                         Text(l10n.filterLabel(filter))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(isSelected ? .white : Theme.textSecondary)
                             .padding(.horizontal, 18)
                             .padding(.vertical, 10)
+                            .frame(minHeight: 44)
                             .background(
                                 isSelected ? Theme.accent : Theme.surface,
                                 in: Capsule()
                             )
                             .overlay(
                                 Capsule().stroke(isSelected ? Color.clear : Theme.border, lineWidth: 1)
+                                    .allowsHitTesting(false)
                             )
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                 }
@@ -373,10 +434,17 @@ struct HomeView: View {
             } else {
                 LazyVStack(spacing: 12) {
                     ForEach(filteredShipments) { shipment in
-                        ShipmentRowCard(shipment: shipment, language: settings.language) {
-                            store.select(shipment)
-                            selectedTab = .liveTracking
-                        }
+                        ShipmentRowCard(
+                            shipment: shipment,
+                            language: settings.language,
+                            onTap: {
+                                store.select(shipment)
+                                selectedTab = .liveTracking
+                            },
+                            onDelete: {
+                                shipmentPendingDelete = shipment
+                            }
+                        )
                     }
                 }
             }
@@ -388,6 +456,7 @@ struct ShipmentRowCard: View {
     let shipment: Shipment
     let language: AppLanguage
     let onTap: () -> Void
+    var onDelete: (() -> Void)? = nil
 
     private var l10n: L10n { L10n(lang: language) }
 
@@ -400,52 +469,83 @@ struct ShipmentRowCard: View {
     }
 
     var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 14) {
-                ZStack {
-                    Circle()
-                        .fill(Theme.surfaceElevated)
-                        .frame(width: 46, height: 46)
-                    Image(systemName: "shippingbox")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(Theme.color(for: shipment.statusCategory))
-                }
-
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
-                        Text(shipment.displayTitle)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Theme.textPrimary)
-                            .lineLimit(1)
-                        if shipment.needsRequiredFields {
-                            Text(l10n.capNeededBadge)
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(Theme.accent, in: Capsule())
-                        }
+        HStack(spacing: 8) {
+            Button(action: onTap) {
+                HStack(spacing: 14) {
+                    ZStack {
+                        Circle()
+                            .fill(Theme.surfaceElevated)
+                            .frame(width: 46, height: 46)
+                        Image(systemName: "shippingbox")
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(Theme.color(for: shipment.statusCategory))
                     }
 
-                    Text(listSubtitle)
-                        .font(.caption)
-                        .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) {
+                            Text(shipment.displayTitle)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Theme.textPrimary)
+                                .lineLimit(1)
+                            if shipment.needsRequiredFields {
+                                Text(l10n.capNeededBadge)
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Theme.accent, in: Capsule())
+                            }
+                        }
+
+                        Text(listSubtitle)
+                            .font(.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.textTertiary)
                 }
-
-                Spacer(minLength: 4)
-
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.textTertiary)
+                .padding(.leading, 14)
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .padding(14)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(Theme.border, lineWidth: 1)
-            )
+            .buttonStyle(.plain)
+
+            if let onDelete {
+                Button(action: onDelete) {
+                    Image(systemName: "trash")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Theme.danger)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(l10n.deleteShipmentAction)
+                .padding(.trailing, 8)
+            }
         }
-        .buttonStyle(.plain)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(Theme.border, lineWidth: 1)
+                .allowsHitTesting(false)
+        )
+        .contextMenu {
+            Button {
+                onTap()
+            } label: {
+                Label(l10n.openLiveAction, systemImage: "map")
+            }
+            if let onDelete {
+                Button(role: .destructive, action: onDelete) {
+                    Label(l10n.deleteShipmentAction, systemImage: "trash")
+                }
+            }
+        }
     }
 }

@@ -88,6 +88,15 @@ struct GlassGroup<Content: View>: View {
     }
 }
 
+extension View {
+    /// Expands the hit area to Apple's 44pt minimum and makes the full shape tappable.
+    func reliableTapTarget(minWidth: CGFloat = 44, minHeight: CGFloat = 44) -> some View {
+        self
+            .frame(minWidth: minWidth, minHeight: minHeight)
+            .contentShape(Rectangle())
+    }
+}
+
 /// Native Liquid Glass `IT | EN` instant language switcher.
 struct LanguageTogglePill: View {
     @EnvironmentObject private var settings: AppSettings
@@ -108,11 +117,12 @@ struct LanguageTogglePill: View {
                     .foregroundStyle(settings.language == .en ? Theme.accent : Theme.textSecondary)
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.vertical, 10)
+            .frame(minWidth: 64, minHeight: 44)
             .contentShape(Capsule())
+            .liquidGlassCapsule()
         }
         .buttonStyle(.plain)
-        .liquidGlassCapsule(interactive: true)
         .accessibilityLabel("Switch language IT / EN")
     }
 }
