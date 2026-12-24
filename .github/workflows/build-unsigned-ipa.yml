@@ -15,11 +15,24 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # macos-latest currently maps to macos-26, which queued without a runner on runs #5/#6.
+    # macos-15 is a separate pool and still ships Xcode 26.x (selected explicitly below).
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Select Xcode 26
+        run: |
+          XCODE_APP="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$XCODE_APP" ]; then
+            echo "Xcode 26 non trovato su questo runner" >&2
+            ls -d /Applications/Xcode*.app || true
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          echo "Selected $XCODE_APP"
 
       - name: Print Xcode & iOS SDK versions
         run: |
