@@ -41,14 +41,15 @@ struct ShipmentsView: View {
                             ForEach(ShipmentFilter.allCases) { filter in
                                 let active = selectedFilter == filter
                                 Button {
-                                    selectedFilter = filter
+                                    withAnimation(.snappy(duration: 0.22)) {
+                                        selectedFilter = filter
+                                    }
                                 } label: {
                                     Text(l10n.filterLabel(filter))
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(active ? .white : Theme.textSecondary)
                                         .padding(.horizontal, 16)
                                         .padding(.vertical, 8)
-                                        .frame(minHeight: 44)
                                         .background(active ? Theme.accent : Theme.surface, in: Capsule())
                                         .contentShape(Capsule())
                                 }
@@ -72,7 +73,6 @@ struct ShipmentsView: View {
                                 showAddSheet = true
                             } label: {
                                 Label(l10n.addShipment, systemImage: "plus")
-                                    .frame(minHeight: 44)
                             }
                             .glassPrimaryButton()
                         }
@@ -123,7 +123,6 @@ struct ShipmentsView: View {
                         showAddSheet = true
                     } label: {
                         Image(systemName: "plus")
-                            .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
                 }

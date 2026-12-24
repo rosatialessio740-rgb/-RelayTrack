@@ -88,7 +88,6 @@ struct ProfileSettingsView: View {
                             Text(isSendingTestNotification ? l10n.sendingTestNotification : l10n.sendTestNotification)
                             Spacer()
                         }
-                        .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
                     .disabled(isSendingTestNotification)
@@ -100,7 +99,6 @@ struct ProfileSettingsView: View {
                         Button(l10n.openIOSSettings) {
                             notifications.openSystemSettings()
                         }
-                        .frame(minHeight: 44)
                     } else if notifications.authorizationStatus == .notDetermined {
                         Text(l10n.notificationPermissionNeeded)
                             .font(.caption)
@@ -146,7 +144,6 @@ struct ProfileSettingsView: View {
                             Text(isTestingHealth ? l10n.testingConnection : l10n.testConnection)
                             Spacer()
                         }
-                        .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
                     .disabled(isTestingHealth)

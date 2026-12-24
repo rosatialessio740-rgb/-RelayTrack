@@ -10,7 +10,8 @@ Tutti gli orari sono in ora di Roma (CET).
 - Refresh in foreground e `BGAppRefreshTask` per rilevare nuovi stati, eventi, consegne o CAP mancante e registrare solo aggiornamenti reali.
 
 ### Corretto
-- Pulsanti, chip, tab Timeline/Mappa, tendina aggiornamenti, Add Shipment e toolbar: area di tocco minima 44pt, `.contentShape`, vetro dentro l'etichetta del pulsante, gesture di trascinamento limitata alla maniglia della tendina.
+- Ripristinato l'aspetto Liquid Glass di Run #7 (vetro interattivo, proporzioni e padding originali) dopo il feedback visivo su iPhone 14.
+- Tap al primo tocco mantenuto con correzioni non visive: `.contentShape`, overlay decorativi senza hit testing, e `DragGesture` della tendina limitato alla maniglia.
 
 ## [2.0.0] — 23/12/2026 (23:15 CET, ora di Roma)
 

@@ -209,10 +209,10 @@ struct LiveTrackingView: View {
                         Image(systemName: "list.bullet")
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(Theme.textPrimary)
-                            .frame(width: 44, height: 44)
+                            .frame(width: 42, height: 42)
                             .contentShape(Circle())
-                            .liquidGlassCircle()
                     }
+                    .liquidGlassCircle(interactive: true)
                 } else {
                     Button {
                         showAddSheet = true
@@ -220,11 +220,11 @@ struct LiveTrackingView: View {
                         Image(systemName: "plus")
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(Theme.textPrimary)
-                            .frame(width: 44, height: 44)
+                            .frame(width: 42, height: 42)
                             .contentShape(Circle())
-                            .liquidGlassCircle()
                     }
                     .buttonStyle(.plain)
+                    .liquidGlassCircle(interactive: true)
                 }
 
                 Spacer()
@@ -244,12 +244,12 @@ struct LiveTrackingView: View {
                     } label: {
                         Image(systemName: "trash")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Theme.danger)
-                            .frame(width: 44, height: 44)
+                            .foregroundStyle(Theme.textPrimary)
+                            .frame(width: 42, height: 42)
                             .contentShape(Circle())
-                            .liquidGlassCircle()
                     }
                     .buttonStyle(.plain)
+                    .liquidGlassCircle(interactive: true)
                     .accessibilityLabel(l10n.deleteShipmentAction)
                 }
 
@@ -275,12 +275,12 @@ struct LiveTrackingView: View {
                                 .foregroundStyle(Theme.textPrimary)
                         }
                     }
-                    .frame(width: 44, height: 44)
+                    .frame(width: 42, height: 42)
                     .contentShape(Circle())
-                    .liquidGlassCircle()
                 }
                 .buttonStyle(.plain)
                 .disabled(shipment == nil || store.isLoading)
+                .liquidGlassCircle(interactive: true)
             }
         }
     }
@@ -307,11 +307,11 @@ struct LiveTrackingView: View {
                     .font(.subheadline.weight(.semibold))
             }
             .foregroundStyle(selected ? .white : Theme.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: 44)
+            .frame(maxWidth: .infinity)
             .padding(.vertical, 10)
             .background(selected ? Theme.accent : Color.clear, in: Capsule())
             .contentShape(Capsule())
-            .liquidGlassCapsule(tint: selected ? Theme.accent : nil)
+            .liquidGlassCapsule(interactive: true, tint: selected ? Theme.accent : nil)
         }
         .buttonStyle(.plain)
     }
@@ -472,7 +472,6 @@ struct LiveTrackingView: View {
                         .font(.title3)
                         .foregroundStyle(Theme.accent)
                 }
-                .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -503,11 +502,10 @@ struct LiveTrackingView: View {
             .foregroundStyle(Theme.textPrimary)
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .frame(minHeight: 44)
             .contentShape(Capsule())
-            .liquidGlassCapsule()
         }
         .buttonStyle(.plain)
+        .liquidGlassCapsule(interactive: true)
         .disabled(shipment?.events.isEmpty != false || isTranslating)
         .accessibilityLabel(showTranslated ? l10n.originalAction : l10n.translateAction)
     }
@@ -649,7 +647,7 @@ struct LiveTrackingView: View {
                     .autocorrectionDisabled()
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
-                    .liquidGlassCard(cornerRadius: 14)
+                    .liquidGlassCard(cornerRadius: 14, interactive: true)
             }
 
             if needsCountry {
@@ -662,9 +660,9 @@ struct LiveTrackingView: View {
                 .tint(Theme.accent)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
-                .liquidGlassCard(cornerRadius: 14)
+                .liquidGlassCard(cornerRadius: 14, interactive: true)
             }
 
             if let missingFieldsError {
@@ -689,7 +687,6 @@ struct LiveTrackingView: View {
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(.white)
                 .padding(.vertical, 11)
-                .frame(minHeight: 44)
                 .background(Theme.accent, in: Capsule())
                 .contentShape(Capsule())
             }

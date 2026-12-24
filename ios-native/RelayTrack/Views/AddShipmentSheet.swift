@@ -144,9 +144,8 @@ struct AddShipmentSheet: View {
                                         .padding(.horizontal, 14)
                                         .padding(.vertical, 10)
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                        .frame(minHeight: 44)
                                         .contentShape(Rectangle())
-                                        .liquidGlassCard(cornerRadius: 18)
+                                        .liquidGlassCard(cornerRadius: 18, interactive: true)
                                     }
                                 }
                             }
@@ -185,7 +184,6 @@ struct AddShipmentSheet: View {
                             }
                             .foregroundStyle(.white)
                             .padding(.vertical, 16)
-                            .frame(minHeight: 52)
                             .background(Theme.accent, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                         }
@@ -208,9 +206,8 @@ struct AddShipmentSheet: View {
                         .foregroundStyle(Theme.textPrimary)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
-                        .frame(minHeight: 44)
                         .contentShape(Capsule())
-                        .liquidGlassCapsule()
+                        .liquidGlassCapsule(interactive: true)
                 }
             }
         }
@@ -237,7 +234,7 @@ struct AddShipmentSheet: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 14)
-            .liquidGlassCard(cornerRadius: 18)
+            .liquidGlassCard(cornerRadius: 18, interactive: true)
         }
     }
 
@@ -255,10 +252,9 @@ struct AddShipmentSheet: View {
                 .foregroundStyle(selected ? .white : Theme.textPrimary)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
-                .frame(minHeight: 44)
                 .background(selected ? Theme.accent : Color.clear, in: Capsule())
                 .contentShape(Capsule())
-                .liquidGlassCapsule(tint: selected ? Theme.accent : nil)
+                .liquidGlassCapsule(interactive: true, tint: selected ? Theme.accent : nil)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

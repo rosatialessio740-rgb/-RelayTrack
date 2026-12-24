@@ -19,29 +19,51 @@ struct NotificationsSheet: View {
                             .font(.system(size: 38))
                             .foregroundStyle(Theme.textTertiary)
                         Text(l10n.noNotifications)
-                            .font(.headline)
-                            .foregroundStyle(Theme.textPrimary)
-                        Text(l10n.noNotificationsBody)
                             .font(.subheadline)
                             .foregroundStyle(Theme.textSecondary)
+                        Text(l10n.noNotificationsBody)
+                            .font(.caption)
+                            .foregroundStyle(Theme.textTertiary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 28)
                     }
                 } else {
-                    ScrollView {
-                        LazyVStack(spacing: 10) {
-                            ForEach(store.notificationFeed) { item in
-                                Button {
-                                    open(item)
-                                } label: {
-                                    notificationRow(item)
+                    List(store.notificationFeed) { item in
+                        Button {
+                            open(item)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 5) {
+                                HStack {
+                                    Text(item.title)
+                                        .font(.subheadline.weight(item.isRead ? .medium : .semibold))
+                                        .foregroundStyle(Theme.textPrimary)
+                                    Spacer()
+                                    Text(item.createdAt, style: .relative)
+                                        .font(.caption2)
+                                        .foregroundStyle(Theme.textSecondary)
                                 }
-                                .buttonStyle(.plain)
+                                Text(item.body)
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.textPrimary.opacity(0.9))
+                                if !item.trackingNumber.isEmpty {
+                                    Text(item.trackingNumber)
+                                        .font(.system(.caption2, design: .monospaced))
+                                        .foregroundStyle(Theme.accent)
+                                }
+                                if let loc = item.location, !loc.isEmpty {
+                                    Text(loc)
+                                        .font(.caption2)
+                                        .foregroundStyle(Theme.accent)
+                                }
                             }
+                            .padding(.vertical, 4)
+                            .opacity(item.isRead ? 0.72 : 1)
+                            .contentShape(Rectangle())
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
+                        .buttonStyle(.plain)
+                        .listRowBackground(Theme.surface)
                     }
+                    .scrollContentBackground(.hidden)
                 }
             }
             .navigationTitle(l10n.notificationsTitle)
@@ -49,102 +71,22 @@ struct NotificationsSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(l10n.done) { dismiss() }
-                        .reliableTapTarget(minWidth: 64, minHeight: 44)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button(l10n.markAllRead) {
-                            store.markAllNotificationsRead()
-                        }
-                        .disabled(store.unreadNotificationCount == 0)
-
-                        Button(l10n.clearNotifications, role: .destructive) {
-                            store.clearNotifications()
-                        }
-                        .disabled(store.notificationFeed.isEmpty)
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
+                    Button(l10n.markAllRead) {
+                        store.markAllNotificationsRead()
                     }
+                    .disabled(store.unreadNotificationCount == 0)
                 }
-            }
-            .safeAreaInset(edge: .bottom) {
-                if !store.notificationFeed.isEmpty {
-                    HStack(spacing: 10) {
-                        Button {
-                            store.markAllNotificationsRead()
-                        } label: {
-                            Text(l10n.markAllRead)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(Theme.textPrimary)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .contentShape(Rectangle())
-                                .liquidGlassCapsule()
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(store.unreadNotificationCount == 0)
-
-                        Button {
-                            store.clearNotifications()
-                        } label: {
-                            Text(l10n.clearNotifications)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(Theme.danger)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .contentShape(Rectangle())
-                                .liquidGlassCapsule()
-                        }
-                        .buttonStyle(.plain)
+                ToolbarItem(placement: .bottomBar) {
+                    Button(l10n.clearNotifications, role: .destructive) {
+                        store.clearNotifications()
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(Theme.background.opacity(0.92))
+                    .disabled(store.notificationFeed.isEmpty)
                 }
             }
         }
         .presentationDetents([.medium, .large])
-    }
-
-    private func notificationRow(_ item: NotificationEntry) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Circle()
-                .fill(item.isRead ? Theme.surfaceElevated : Theme.accent)
-                .frame(width: 10, height: 10)
-                .padding(.top, 6)
-
-            VStack(alignment: .leading, spacing: 5) {
-                HStack {
-                    Text(item.title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.textPrimary)
-                        .multilineTextAlignment(.leading)
-                    Spacer()
-                    Text(item.createdAt, style: .relative)
-                        .font(.caption2)
-                        .foregroundStyle(Theme.textSecondary)
-                }
-                Text(item.body)
-                    .font(.caption)
-                    .foregroundStyle(Theme.textPrimary.opacity(0.9))
-                    .multilineTextAlignment(.leading)
-                if !item.trackingNumber.isEmpty {
-                    Text(item.trackingNumber)
-                        .font(.system(.caption2, design: .monospaced))
-                        .foregroundStyle(Theme.accent)
-                }
-                if let loc = item.location, !loc.isEmpty {
-                    Text(loc)
-                        .font(.caption2)
-                        .foregroundStyle(Theme.textSecondary)
-                }
-            }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .liquidGlassCard(cornerRadius: 18)
-        .opacity(item.isRead ? 0.78 : 1)
     }
 
     private func open(_ item: NotificationEntry) {

@@ -141,23 +141,23 @@ struct HomeView: View {
                             Image(systemName: "bell.fill")
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(Theme.textPrimary)
-                                .frame(width: 44, height: 44)
+                                .frame(width: 40, height: 40)
 
                             if store.unreadNotificationCount > 0 {
-                                Text(store.unreadNotificationCount > 99 ? "99+" : "\(store.unreadNotificationCount)")
-                                    .font(.system(size: 10, weight: .bold))
+                                Text(store.unreadNotificationCount > 9 ? "9+" : "\(store.unreadNotificationCount)")
+                                    .font(.system(size: 9, weight: .bold))
                                     .foregroundStyle(.white)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 2)
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 1)
                                     .background(Theme.accent, in: Capsule())
-                                    .offset(x: 4, y: 4)
+                                    .offset(x: -6, y: 6)
                                     .accessibilityLabel(l10n.unreadBadgeAccessibility)
                             }
                         }
                         .contentShape(Circle())
-                        .liquidGlassCircle()
                     }
                     .buttonStyle(.plain)
+                    .liquidGlassCircle(interactive: true)
                     .accessibilityLabel(l10n.notificationsTitle)
                 }
             }
@@ -271,7 +271,7 @@ struct HomeView: View {
                                     .foregroundStyle(.white.opacity(0.92))
                                     .lineLimit(1)
                             }
-                            .padding(.trailing, 88)
+                            .padding(.trailing, 78)
 
                             Spacer(minLength: 0)
                         }
@@ -304,8 +304,7 @@ struct HomeView: View {
                             .foregroundStyle(Theme.accent)
                             .frame(width: 34, height: 34)
                             .background(.white, in: Circle())
-                            .padding(.top, 18)
-                            .padding(.trailing, 62)
+                            .padding(18)
                             .allowsHitTesting(false)
                     }
                 }
@@ -317,15 +316,16 @@ struct HomeView: View {
             Button {
                 shipmentPendingDelete = shipment
             } label: {
-                Image(systemName: "trash.fill")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(Theme.accentDeep.opacity(0.92), in: Circle())
+                Image(systemName: "trash")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Theme.accentDeep)
+                    .frame(width: 34, height: 34)
+                    .background(.white, in: Circle())
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .padding(12)
+            .padding(.top, 18)
+            .padding(.trailing, 58)
             .accessibilityLabel(l10n.deleteShipmentAction)
         }
     }
@@ -341,8 +341,7 @@ struct HomeView: View {
             }
             .font(.subheadline.weight(.medium))
             .foregroundStyle(Theme.textSecondary)
-            .reliableTapTarget(minWidth: 72, minHeight: 44)
-            .buttonStyle(.plain)
+            .contentShape(Rectangle())
         }
     }
 
@@ -361,14 +360,13 @@ struct HomeView: View {
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(Theme.textSecondary)
-                            .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .padding(.vertical, 13)
             .background(Theme.surface, in: Capsule())
             .overlay(Capsule().stroke(Theme.border, lineWidth: 1).allowsHitTesting(false))
 
@@ -380,9 +378,9 @@ struct HomeView: View {
                     .foregroundStyle(.white)
                     .frame(width: 48, height: 48)
                     .contentShape(Circle())
-                    .liquidGlassCircle(tint: Theme.accent)
             }
             .buttonStyle(.plain)
+            .liquidGlassCircle(interactive: true, tint: Theme.accent)
             .accessibilityLabel(l10n.addShipment)
         }
     }
@@ -393,14 +391,15 @@ struct HomeView: View {
                 ForEach(ShipmentFilter.allCases) { filter in
                     let isSelected = selectedFilter == filter
                     Button {
-                        selectedFilter = filter
+                        withAnimation(.snappy(duration: 0.22)) {
+                            selectedFilter = filter
+                        }
                     } label: {
                         Text(l10n.filterLabel(filter))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(isSelected ? .white : Theme.textSecondary)
                             .padding(.horizontal, 18)
                             .padding(.vertical, 10)
-                            .frame(minHeight: 44)
                             .background(
                                 isSelected ? Theme.accent : Theme.surface,
                                 in: Capsule()
@@ -469,7 +468,7 @@ struct ShipmentRowCard: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 4) {
             Button(action: onTap) {
                 HStack(spacing: 14) {
                     ZStack {
@@ -511,7 +510,7 @@ struct ShipmentRowCard: View {
                 }
                 .padding(.leading, 14)
                 .padding(.vertical, 14)
-                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+                .padding(.trailing, onDelete == nil ? 14 : 4)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -519,14 +518,14 @@ struct ShipmentRowCard: View {
             if let onDelete {
                 Button(action: onDelete) {
                     Image(systemName: "trash")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Theme.danger)
-                        .frame(width: 44, height: 44)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.textTertiary)
+                        .frame(width: 32, height: 32)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(l10n.deleteShipmentAction)
-                .padding(.trailing, 8)
+                .padding(.trailing, 12)
             }
         }
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
